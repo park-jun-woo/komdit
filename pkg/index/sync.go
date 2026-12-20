@@ -10,12 +10,12 @@ import (
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
-	n, partial, err := syncAvailable(tx, fn)
+	n, partial, err := syncAvailable(tx, fn, nil)
 	return n, errors.Join(partial, err)
 }
 
 // Commit healthy roots even when another drive is unavailable.
-func syncAvailable(tx *sql.Tx, fn convertFunc) (int, error, error) {
+func syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error)) (int, error, error) {
 	roots, e := readSources(tx)
 	if e != nil {
 		return 0, nil, e
@@ -32,11 +32,11 @@ func syncAvailable(tx *sql.Tx, fn convertFunc) (int, error, error) {
 		}
 		now = append(now, batch...)
 	}
-	n, e := applyScan(tx, fn, now, offline)
+	n, e := applyScan(tx, fn, now, offline, checkpoint)
 	return n, partial, e
 }
 
-func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int, error) {
+func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, checkpoint func() (*sql.Tx, error)) (int, error) {
 	rows, e := tx.Query("SELECT id,path,identity,digest FROM files WHERE state!='deleted'")
 	if e != nil {
 		return 0, e
@@ -64,7 +64,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int
 			now = append(now, r)
 		}
 	}
-	for _, r := range now {
+	for i, r := range now {
 		if r.id == 0 {
 			res, e := tx.Exec("INSERT INTO files DEFAULT VALUES")
 			if e != nil {
@@ -76,8 +76,8 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int
 			}
 		}
 		var body string
+		var fresh bool
 		if r.state != "deleted" {
-			var fresh bool
 			body, fresh, e = loadBody(tx, r, fn, ready)
 			if e != nil {
 				return 0, e
@@ -100,6 +100,13 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int
 		}
 		if e = publish(r, body); e != nil {
 			return 0, e
+		}
+		if checkpoint != nil && ((i+1)%50 == 0 || (converter(r.path) == paddle && (fresh || r.reason != ""))) {
+			tx, e = checkpoint()
+			if e != nil {
+				return 0, e
+			}
+			fmt.Printf("saved=%d/%d converted=%d failed=%d\n", i+1, len(now), converted, failed)
 		}
 	}
 	fmt.Printf("active=%d converted=%d failed=%d deleted=%d\n", len(now)-deleted-failed, converted, failed, deleted)
@@ -163,6 +170,9 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool) (string, bool, 
 		// Existing cache keys identify the original default converter.
 		if engine == "go-fast" && primary != "go-fast" || engine == paddle {
 			cacheKey = engine + ":" + key
+			if engine == paddle {
+				cacheKey = "kv1:" + cacheKey
+			}
 		}
 		var body string
 		err := tx.QueryRow("SELECT body FROM cache WHERE key=?", cacheKey).Scan(&body)

@@ -1,0 +1,140 @@
+package index
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// One serial worker per sync. Only a completed file may enter the cache.
+type ocrWorker struct {
+	cmd    *exec.Cmd
+	input  io.WriteCloser
+	output *json.Decoder
+}
+
+func (w *ocrWorker) start() error {
+	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript)
+	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1", "TRANSFORMERS_OFFLINE=1")
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		in.Close()
+		return err
+	}
+	if err = cmd.Start(); err != nil {
+		in.Close()
+		out.Close()
+		return err
+	}
+	w.cmd, w.input, w.output = cmd, in, json.NewDecoder(out)
+	return nil
+}
+
+func (w *ocrWorker) stop() {
+	if w.cmd == nil {
+		return
+	}
+	_ = w.input.Close()
+	done := make(chan struct{})
+	go func() { _ = w.cmd.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		killOCR(w.cmd)
+		<-done
+	}
+	*w = ocrWorker{}
+}
+
+func killOCR(cmd *exec.Cmd) {
+	// A Windows venv python.exe can be a launcher with a GPU-owning child.
+	if runtime.GOOS == "windows" {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		_ = exec.CommandContext(ctx, "taskkill.exe", "/PID", strconv.Itoa(cmd.Process.Pid), "/T", "/F").Run()
+	}
+	_ = cmd.Process.Kill()
+}
+
+type ocrReply struct {
+	Retry bool
+	Page  *string
+	Done  bool
+	Error string
+}
+
+func (w *ocrWorker) read(timeout time.Duration) (ocrReply, error) {
+	var reply ocrReply
+	done := make(chan struct{})
+	cmd := w.cmd
+	timer := time.AfterFunc(timeout, func() { killOCR(cmd); close(done) })
+	err := w.output.Decode(&reply)
+	if !timer.Stop() {
+		<-done
+		return reply, context.DeadlineExceeded
+	}
+	return reply, err
+}
+
+func (w *ocrWorker) convert(path, name string) (string, error) {
+	if name != paddle {
+		return convert(path, name)
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if w.cmd == nil {
+		if err = w.start(); err != nil {
+			return "", err
+		}
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			w.stop()
+		}
+	}()
+	if err = json.NewEncoder(w.input).Encode(abs); err != nil {
+		return "", err
+	}
+	var body strings.Builder
+	deadline := time.Now().Add(15 * time.Minute)
+	for {
+		result, err := w.read(min(150*time.Second, time.Until(deadline)))
+		if err != nil {
+			return "", fmt.Errorf("OCR page %w", err)
+		}
+		if result.Error != "" {
+			return "", fmt.Errorf("OCR: %s", result.Error)
+		}
+		if result.Retry {
+			fmt.Fprintln(os.Stderr, "WARN: OCR memory limit; retrying at lower resolution")
+			continue
+		}
+		if result.Done {
+			ok = true
+			if body.Len() == 0 {
+				return "", nil
+			}
+			return cleanBody(name, body.String())
+		}
+		if result.Page == nil {
+			return "", errors.New("invalid OCR response")
+		}
+		body.WriteString(*result.Page)
+	}
+}

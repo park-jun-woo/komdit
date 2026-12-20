@@ -103,11 +103,12 @@ func convert(path, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	limit := 3 * time.Minute
 	if name == paddle {
-		limit = 2 * time.Hour
+		var worker ocrWorker
+		defer worker.stop()
+		return worker.convert(path, name)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	if name == "go-fast" {
 		return readFast(ctx, abs)
@@ -116,26 +117,15 @@ func convert(path, name string) (string, error) {
 	if name == "unhwp" {
 		args = []string{"md", abs}
 	}
-	program := name
-	if name == paddle {
-		program = "python"
-		args = []string{"-P", "-c", paddleScript, abs, os.Getenv("KOMDIT_PADDLE_MODEL")}
-	}
-	cmd := exec.CommandContext(ctx, program, args...)
+	cmd := exec.CommandContext(ctx, name, args...)
 	// Windows pipes otherwise use the locale encoding for Python stdout.
 	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "UNHWP_NO_UPDATE_CHECK=1")
-	if name == paddle {
-		cmd.Env = append(cmd.Env, "HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1", "TRANSFORMERS_OFFLINE=1")
-	}
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return "", fmt.Errorf("%s: %w", name, ctx.Err())
 	}
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", name, err)
-	}
-	if name == paddle && len(out) == 0 {
-		return "", nil
 	}
 	return cleanBody(name, string(out))
 }

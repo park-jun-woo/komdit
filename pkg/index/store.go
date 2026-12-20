@@ -137,8 +137,24 @@ func execute(op string, roots ...string) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	failures, partial, err := syncAvailable(tx, convert)
+	defer func() {
+		if tx != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	var worker ocrWorker
+	defer worker.stop()
+	var checkpoint func() (*sql.Tx, error)
+	if os.Getenv("KOMDIT_PADDLE_MODEL") != "" {
+		checkpoint = func() (*sql.Tx, error) {
+			if err := tx.Commit(); err != nil {
+				return nil, err
+			}
+			tx, err = db.Begin()
+			return tx, err
+		}
+	}
+	failures, partial, err := syncAvailable(tx, worker.convert, checkpoint)
 	if err != nil {
 		return err
 	}
