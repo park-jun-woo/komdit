@@ -1,0 +1,15 @@
+opencliVersion: 1.0.0-alpha.16
+info: {title: "komdit", version: "0.1.0", binary: "komdit"}
+commands:
+  "komdit init":
+    kind: action
+    summary: 검색 색인을 초기화한다.
+  "komdit sync":
+    kind: action
+    summary: 문서 변경 사항을 반영한다.
+  "komdit watch":
+    kind: action
+    summary: 문서 변경을 주기적으로 반영한다.
+  "komdit status":
+    kind: action
+    summary: 최근 동기화 상태를 표시한다.

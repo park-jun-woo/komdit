@@ -1,0 +1,11 @@
+apiVersion: yongol/v1
+kind: Project
+metadata:
+  name: "komdit"
+roles: []
+backend:
+  module: "komdit/generated"
+  controller: opencli
+  tango: ko
+frontend:
+  enabled: false
