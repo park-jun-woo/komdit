@@ -1,10 +1,139 @@
-# Komdit
+# Komdit (코메딧)
 
-Windows에서 원본 문서 폴더를 열고 하위 폴더까지 검색 가능한 Markdown 사본을 만든다. 원본을 쓰거나 이동하지 않는다.
+**원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
-## 사용
+> “정부지원 신청 양식 뭐였는데… 그거 좀 찾아줘.”
 
-PowerShell의 PATH에 komdit.exe와 필요한 외부 변환기를 준비한다. [go-fast](https://github.com/go-fast-docs/go-fast) v0.10.0은 실행 파일에 내장되어 있다.
+파일명이 `첨부-0194.hwp`라면 이름만 보고 찾기 어렵습니다. Komdit은 한글·워드·엑셀·PDF 등이 섞인 하위 폴더를 읽고, 검색할 수 있는 본문을 `docs`에 모읍니다. 사본마다 원본 파일명과 경로가 있어 본문에서 단서를 찾은 뒤 원래 양식을 열어 볼 수 있습니다.
+
+```text
+회사 자료/
+├── 공고/첨부-0194.hwp
+├── 영업/견적서.xlsx
+├── docs/                    ← 이 폴더에서 검색
+│   ├── 000001.md
+│   └── 000002.md
+└── .komdit/                 ← 동기화 기록과 변환 캐시
+```
+
+Komdit이 맡는 일은 **변환과 변경 추적**입니다. 검색은 PowerShell이나 [ripgrep](https://github.com/BurntSushi/ripgrep)으로 할 수 있습니다. Claude Desktop이나 코덱스에 폴더를 열어 질문해도 됩니다. 사본을 만드는 데 LLM이나 API 키는 필요하지 않습니다.
+
+## 문서 1,000개를 검색해 보니
+
+[클로드와 코덱스로 문서 1,000개 검색하기](https://www.parkjunwoo.com/ko/claude-codex-document-search-1000/)에서는 파일명도 본문의 정확한 문구도 알려 주지 않고 위 질문으로 시작했습니다. 두 앱 모두 원본과 마크다운 폴더에서 같은 예비창업패키지 사업계획서 양식을 찾았습니다.
+
+| Windows 데스크톱 앱 | 원본 1,000개 | 마크다운 1,000개 |
+|---|---:|---:|
+| Claude Desktop · Fable 5.2 | 138.6초 | 37.2초 |
+| ChatGPT Desktop · GPT-6.3 Astra | 148.0초 | 83.6초 |
+
+이 표는 **사본이 이미 있을 때 질문부터 답변까지 걸린 시간**입니다. Komdit의 변환 속도나 정확도를 측정한 실험은 아닙니다. 999개는 같은 입력으로 원본과 마크다운을 함께 만든 짧은 가상 문서였고, 실제 HWP 한 개만 unhwp로 변환했습니다. 조건별 1회 측정이며 코덱스에는 명령 승인 대기 시간이 포함됐습니다.
+
+## Windows에서 시작하기
+
+### 1. 준비물 확인
+
+`komdit.exe`가 있는 폴더를 Windows의 `PATH`에 추가하고 새 PowerShell 창에서 확인합니다. 실행 파일을 직접 만들려면 [소스에서 빌드](#소스에서-빌드)를 참고하세요.
+
+```powershell
+Get-Command komdit
+```
+
+TXT 파일은 내장 변환기로 바로 시험할 수 있습니다. 실제 문서 폴더를 처음 동기화하기 전에 필요한 변환기도 준비하세요.
+
+- **HWP·HWPX**를 읽으려면 [unhwp](https://github.com/iyulab/unhwp)의 `unhwp md` 명령이 필요합니다.
+- **DOCX·XLSX·PPTX·PDF 등**은 [MarkItDown](https://github.com/microsoft/markitdown)을 우선 사용합니다. 설치하지 않으면 내장 go-fast로 시도합니다.
+
+```powershell
+Get-Command unhwp
+Get-Command markitdown
+```
+
+### 2. 작은 폴더에서 첫 동기화
+
+처음에는 테스트 문서 몇 개만 넣은 폴더에서 실행하세요. 아래 경로는 실제 폴더에 맞게 바꿉니다.
+
+> **권한에 주의하세요.** `docs`와 `.komdit/index.db`에는 원문 내용이 남습니다. 원본 파일별 접근 권한이 사본에 복제되지 않습니다. 서로 다른 부서의 접근 권한이 섞인 공유 폴더에서는 한꺼번에 색인하지 마세요.
+
+```powershell
+Set-Location 'D:\회사 자료'
+komdit init
+komdit sync
+komdit status
+```
+
+`init`은 폴더당 한 번만 실행합니다. 현재 폴더에 `docs`나 `.komdit`이 이미 있으면 초기화를 거부합니다. 기존 자료를 삭제하지 말고, 이미 초기화한 곳이라면 `komdit status`로 확인하세요.
+
+문서 한 개를 처음 변환한 예입니다.
+
+```text
+active=1 converted=1 failed=0 deleted=0
+```
+
+`active`는 현재 유효한 사본 수, `converted`는 이번에 새로 변환한 수입니다. `failed`가 0보다 크면 `komdit status`에서 실패한 경로와 사유를 확인합니다.
+
+### 3. 본문에서 찾고 원본 열기
+
+PowerShell만으로도 여러 표현을 한 번에 찾을 수 있습니다.
+
+```powershell
+Select-String -Path .\docs\*.md -Pattern '정부지원|정부 지원|지원사업|사업계획서' -Encoding UTF8
+```
+
+ripgrep이 설치돼 있다면 다음처럼 검색합니다.
+
+```powershell
+rg -n '정부지원|정부 지원|지원사업|사업계획서' docs
+```
+
+검색 결과가 `docs\000001.md`라면 맨 위에서 원본 경로를 확인합니다.
+
+```powershell
+Get-Content .\docs\000001.md -Encoding UTF8 -TotalCount 8
+```
+
+예를 들어 다음 세 줄을 보면 어떤 변환기로 읽었는지, 어디에 있는 파일인지 알 수 있습니다.
+
+```yaml
+converter: unhwp
+filename: '첨부-0194.hwp'
+source: 'D:\회사 자료\공고\첨부-0194.hwp'
+```
+
+원본의 표와 작성 지침을 확인하려면 `source`에 나온 경로를 엽니다.
+
+```powershell
+Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
+```
+
+### 4. AI 에이전트에 맡길 때
+
+사내 정책상 외부 AI에 제공해도 되는 자료인지 먼저 확인하세요. 폴더를 읽을 수 있는 모드에서 `docs`를 작업 폴더로 열고 다음처럼 질문합니다.
+
+> 정부지원 신청 양식이었는데 정확한 제목은 기억나지 않아. 이 폴더에서 찾아줘.
+> 후보마다 맨 위의 filename과 source, 양식이라고 판단한 근거 문장을 알려줘.
+> 신청할 때 채우는 빈 양식인지, 이미 제출한 문서인지 구분해 줘.
+> 이 폴더 안에서만 읽고 파일 변경이나 외부 검색은 하지 마.
+
+검색 결과가 없을 때는 먼저 `komdit status`를 확인하세요. 변환에 실패한 문서는 `docs`에서 찾을 수 없습니다.
+
+## 원본이 바뀌면
+
+| 명령 | 동작 |
+|---|---|
+| `komdit init` | 현재 폴더에 검색용 사본과 동기화 기록을 저장할 공간을 만듭니다. |
+| `komdit sync` | 하위 폴더를 한 번 읽고 추가·수정·이동·삭제를 반영합니다. |
+| `komdit status` | 마지막으로 기록한 상태별 건수와 실패 내역을 표시합니다. |
+| `komdit watch` | 즉시 동기화한 뒤 매번 작업이 끝나면 30초 기다렸다가 반복합니다. Ctrl+C로 종료합니다. |
+
+예를 들어 `공고\첨부.txt`를 `공고\신청.txt`로 바꾼 뒤 다시 동기화하면, 같은 파일로 추적된 경우 `docs\000001.md`의 번호는 그대로이고 `filename`과 `source`가 바뀝니다. 내용이 같아 캐시를 재사용하면 `converted=0`으로 표시됩니다.
+
+- **이동과 복사** — Windows 파일 ID와 생성 시각(유닉스에서는 장치와 inode), 상대 경로, 내용 해시 순으로 일대일 대응을 찾습니다. 복사본에는 별도 번호를 부여합니다. 내용이 같은 파일을 동시에 옮기거나 다른 볼륨으로 옮기면서 편집하면 기존 번호를 유지하지 못할 수 있습니다.
+- **삭제와 실패** — 원본이 사라지거나 변환에 실패하면 기존 사본을 `.komdit/inactive`로 옮깁니다. 실패한 문서는 다음 동기화 때 재시도합니다. 원본 파일 자체를 읽지 못하면 해당 스캔을 중단합니다.
+- **수동 편집** — `docs`는 생성 전용입니다. 변경 사항은 원본에 반영되지 않으며 다음 동기화 때 사라질 수 있습니다.
+- **큰 공유 드라이브** — 변환 결과를 재사용하더라도 해시 비교를 위해 지원 문서 전체를 읽습니다. NAS에서는 작은 폴더로 `sync`를 시험한 뒤 `watch` 사용 여부를 결정하세요.
+
+## 지원 형식과 한계
 
 | 형식 | 우선 사용 | 실패 시 |
 |---|---|---|
@@ -12,29 +141,16 @@ PowerShell의 PATH에 komdit.exe와 필요한 외부 변환기를 준비한다. 
 | DOCX, XLSX, PPTX, PDF, HTML, HTM, CSV | [MarkItDown](https://github.com/microsoft/markitdown) | go-fast |
 | DOC, XLS, PPT, TXT, TSV, EML, MSG, MBOX, ODT, ODS, ODP, RTF | go-fast | 실패 기록 |
 
-MarkItDown을 찾지 못하거나 실행 실패, 빈 출력, 잘못된 UTF-8 또는 NUL 문자가 발생하면 go-fast로 읽는다. 정상 출력의 표 누락 등은 자동 판별하지 않는다. 이미지 OCR은 포함하지 않는다. MBOX도 파일당 MD 한 개를 만든다.
+[go-fast](https://github.com/go-fast-docs/go-fast) v0.10.0은 실행 파일에 포함됩니다. MarkItDown 실행 실패, 빈 출력, 잘못된 UTF-8 또는 NUL 문자가 있으면 go-fast로 다시 시도합니다. 정상 출력에서 표 일부가 빠진 경우까지 자동으로 판별하지는 않습니다.
 
-MD 상단의 converter에서 실제 엔진을 확인한다. 기존 캐시를 우선 사용하며 원본 변경이 없으면 변환기를 새로 설치해도 기존 대체 결과를 유지한다. go-fast 관련 라이선스는 [고지 파일](GO-FAST-NOTICES.txt)에 있다.
+- **캐시** — 확장자와 내용이 같으면 변환 결과를 재사용합니다. 변환기를 나중에 설치해도 내용이 그대로라면 이전 결과가 남을 수 있습니다. 사본 상단의 `converter`로 실제 사용한 도구를 확인하세요.
+- **스캔 PDF** — 이미지 OCR은 포함하지 않습니다. [텍스트 PDF와 스캔본 구별하기](https://www.parkjunwoo.com/ko/markitdown-install-and-ocr-setup/)
+- **한글 문서** — 표 안의 금액과 작성 예시는 원본에서 다시 확인하세요. [클로드·코덱스로 한글 HWP 파일 읽기](https://www.parkjunwoo.com/ko/hwp-to-markdown/)
+- **메일** — MBOX는 개별 메일마다 분리하지 않고 파일당 MD 한 개를 만듭니다.
 
-```powershell
-cd 'D:\회사 자료'
-komdit init
-komdit sync
-komdit status
-rg '사업계획서' docs
-komdit watch
-```
+## 소스에서 빌드
 
-- init은 현재 폴더에 docs와 .komdit을 만든다. 둘 중 하나라도 이미 있으면 초기화를 거부한다.
-- sync는 하위 문서의 내용을 해시로 대조한다. 동일 확장자와 내용은 변환 결과를 재사용한다. watch는 즉시 동기화한 후 30초 간격으로 반복한다. Ctrl+C로 종료한다.
-- docs/000001.md처럼 한 폴더에 저장한다. 상단의 filename과 source에서 파일명과 원본 절대 경로를 찾을 수 있다. docs는 생성 전용이다. 수동 편집은 다음 동기화 때 사라질 수 있다.
-- Windows 파일 ID와 생성 시각(유닉스에서는 장치와 inode), 상대 경로, 내용 해시 순으로 일대일 일치하는 문서를 추적한다. 복사본에는 별도 번호를 부여한다. 중복 파일의 동시 이동이나 다른 볼륨으로 옮기면서 편집한 경우 기존 번호가 유지되지 않을 수 있다.
-- 원본이 사라지거나 변환에 실패하면 이전 사본을 .komdit/inactive로 옮긴다. 실패한 문서는 다음 동기화 때 재시도한다. status는 마지막으로 기록한 상태와 실패 내역을 표시한다. 원본을 읽지 못하면 해당 스캔을 중단한다.
-- docs와 .komdit/index.db에는 원본 내용이 남는다. 원본의 개별 접근 권한을 복제하지 않으므로 읽기 권한이 다른 사람과 공유하는 위치에는 생성하지 않는다. 스캔 시 모든 지원 문서의 바이트를 읽으므로 대형 NAS에서는 먼저 작은 폴더로 시험한다.
-
-## 개발
-
-신용골 yongl과 Go 1.27.4, 형제 경로의 toulminhq Go 모듈을 사용한다. 생성물의 로컬 의존 경로는 각 개발 환경에서 다시 생성한다.
+현재 저장소는 개발 환경의 로컬 모듈 경로를 사용합니다. Komdit만 복제한 상태로는 빌드할 수 없습니다. Go 1.27.4, 신용골 CLI `yongl`과 `toulminhq`의 Go 모듈을 준비합니다. 루트 `go.mod`는 `../../toulminhq/toulmin/go`를 참조합니다. `artifacts/backend/go.mod`의 경로는 자신의 환경에서 다시 생성한 뒤 확인하세요.
 
 ```sh
 yongl check yongol
@@ -43,6 +159,8 @@ go test ./...
 cd artifacts/backend
 GOOS=windows GOARCH=amd64 go build -o komdit.exe ./cmd/komdit
 ```
+
+생성된 실행 파일은 `artifacts/backend/komdit.exe`입니다.
 
 ## 라이선스
 
