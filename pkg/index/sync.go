@@ -56,6 +56,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 	}
 	used := match(old, now)
 	ready := os.Getenv("KOMDIT_PADDLE_MODEL") != "" && paddleReady()
+	checkedDetector, imagesReady := false, false
 	deleted, failed, converted := 0, 0, 0
 	for _, r := range old {
 		if !used[r.id] {
@@ -78,7 +79,15 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 		var body string
 		var fresh bool
 		if r.state != "deleted" {
-			body, fresh, e = loadBody(tx, r, fn, ready)
+			available := ready
+			if ready && converter(r.path) == paddle && !strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+				if !checkedDetector {
+					imagesReady = detectorReady()
+					checkedDetector = true
+				}
+				available = imagesReady
+			}
+			body, fresh, e = loadBody(tx, r, fn, available)
 			if e != nil {
 				return 0, e
 			}
@@ -171,7 +180,11 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool) (string, bool, 
 		if engine == "go-fast" && primary != "go-fast" || engine == paddle {
 			cacheKey = engine + ":" + key
 			if engine == paddle {
-				cacheKey = "kv1:" + cacheKey
+				if len(engines) == 1 {
+					cacheKey = "scan1:" + cacheKey
+				} else {
+					cacheKey = "kv1:" + cacheKey
+				}
 			}
 		}
 		var body string

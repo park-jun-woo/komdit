@@ -58,14 +58,16 @@ Get-Command markitdown
 3. 같은 PowerShell에서 다음을 실행합니다. 모델 경로를 실제 폴더로 바꾸세요.
 
 ```powershell
-python -m pip install "markitdown[pdf]==0.1.10" "transformers==5.5.4" pillow pypdfium2
+python -m pip install "markitdown[pdf]==0.1.10" "transformers==5.5.4" pillow pypdfium2 onnxruntime opencv-python-headless
 $env:KOMDIT_PADDLE_MODEL = "C:\Models\PaddleOCR-VL-1.5"
 ```
+
+독립 이미지도 처리하려면 [PP-OCRv5_mobile_det 공식 파일](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/blob/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx)을 위 모델 폴더에 `PP-OCRv5_mobile_det.onnx`로 저장하세요. Komdit은 실행할 때 파일의 SHA-256을 확인합니다. 검출기를 사용할 수 없으면 `WARN`을 출력하고 새 독립 이미지 처리를 건너뜁니다. PDF 처리는 계속합니다.
 
 이 창에서 아래 동기화를 진행하세요. 이미 실행 중인 watch는 새 설정으로 다시 시작해야 합니다. 설정을 해제하려면 이 환경변수를 비운 뒤 다시 실행하세요.
 
 - PDF는 쪽별로 MarkItDown을 먼저 실행하고 결과가 빈 쪽만 OCR합니다. 쪽 번호만 텍스트인 스캔본은 누락될 수 있습니다.
-- JPG/JPEG/JFIF, PNG, BMP, TIFF, WebP, GIF, AVIF 파일은 직접 읽습니다. 지원 여부는 Pillow 코덱에 따릅니다. 사진 속 글자를 놓치거나 없는 글자를 생성할 수 있습니다. 문서 내부에 삽입된 이미지 추출은 지원하지 않습니다.
+- JPG/JPEG/JFIF, PNG, BMP, TIFF, WebP, GIF, AVIF 파일은 CPU에서 먼저 문서 형태를 검사합니다. 밝은 무채색 배경이 40%를 넘고 가로 글줄이 3줄 이상이며 글줄 영역이 전체의 1% 이상일 때만 GPU로 읽습니다. 글자 수 제한은 없습니다. 어두운 문서나 기울어진 사진, 짧은 메모는 누락될 수 있습니다. 기존 독립 이미지 캐시는 새 기준으로 다시 만들며 PDF 캐시는 유지합니다. 지원 여부는 Pillow 코덱에 따릅니다. 사진 속 글자를 놓치거나 없는 글자를 생성할 수 있습니다. 문서 내부에 삽입된 이미지 추출은 지원하지 않습니다.
 - OCR 설정 시 Python, CUDA, BF16, 필수 모듈이나 모델 파일을 사용할 수 없으면 동기화 시작 시 `WARN`을 표준 오류로 출력합니다. 기존 OCR 캐시는 재사용하고, 새 이미지는 건너뛰며 PDF는 일반 변환을 시도합니다. CPU나 클라우드 OCR로 자동 전환하지 않습니다.
 - 한 번의 동기화 동안 OCR 모델을 재사용합니다. PyTorch 할당 한도는 GPU 메모리의 72%와 5GiB 중 작은 값입니다. 드라이버와 다른 프로세스의 메모리는 별도입니다. Windows는 최대 210만 픽셀로 시작하고 메모리가 부족하면 해상도를 낮춰 재시도합니다.
 - OCR 작업이 150초 동안 응답하지 않거나 파일 하나에 15분이 걸리면 작업 프로세스를 종료합니다. 미완성 OCR 결과는 캐시에 넣지 않습니다. PDF의 경우 일반 변환으로 대체될 수 있으니 경고를 확인하세요.

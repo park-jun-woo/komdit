@@ -19,6 +19,16 @@ var paddleScript string
 
 const paddle = "paddleocr-vl-1.5"
 
+func detectorReady() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if exec.CommandContext(ctx, "python", "-P", "-c", paddleScript, "detector").Run() != nil {
+		fmt.Fprintln(os.Stderr, "WARN: standalone image OCR disabled. Check PP-OCRv5_mobile_det.onnx, onnxruntime and opencv-python-headless. PDF OCR is unaffected.")
+		return false
+	}
+	return true
+}
+
 func paddleReady() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()

@@ -1,5 +1,6 @@
 """Embedded local OCR converter. One JSON response per page and one final status per file."""
 import gc
+import hashlib
 import io
 import json
 import os
@@ -86,6 +87,60 @@ def page_text(doc, index, converter):
     return "PaddleOCR-VL-1.5", read_image(image)
 
 
+@cache
+def detector():
+    import cv2
+    import onnxruntime as ort
+
+    path = Path(os.environ["KOMDIT_PADDLE_MODEL"]) / "PP-OCRv5_mobile_det.onnx"
+    expected = "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d"
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("unexpected detector weights")
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 2
+    return ort.InferenceSession(data, sess_options=opts, providers=["CPUExecutionProvider"])
+
+
+def document_layout(boxes, pixels):
+    # Separate words on the same baseline count as one row.
+    if sum(w * h for y, w, h in boxes) < pixels * 0.01:
+        return False
+    rows = 0
+    bottom = -1
+    for y, w, h in sorted(boxes, key=lambda box: box[0] + box[2]):
+        if y >= bottom:
+            rows += 1
+            bottom = y + h
+    return rows >= 3
+
+
+def is_document(image):
+    import cv2
+    import numpy as np
+
+    width, height = [32 * max(1, round(d * 20 / max(image.size))) for d in image.size]
+    bgr = cv2.resize(np.asarray(image)[:, :, ::-1], (width, height))
+    if np.mean((bgr.min(2) > 160) & (np.ptp(bgr, axis=2) < 45)) <= 0.4:
+        return False
+    x = bgr.astype(np.float32) / 255
+    x -= [.485, .456, .406]
+    x /= [.229, .224, .225]
+    model = detector()
+    prob = model.run(None, {model.get_inputs()[0].name: x.transpose(2, 0, 1)[None]})[0][0, 0]
+    contours, _ = cv2.findContours((prob > .3).astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    boxes = []
+    for contour in contours[:1000]:
+        x0, y, w, h = cv2.boundingRect(contour)
+        if h < 3 or w < 2 * h:
+            continue
+        mask = np.zeros((h, w), np.uint8)
+        cv2.fillPoly(mask, [contour], 1, offset=(-x0, -y))
+        if cv2.mean(prob[y:y+h, x0:x0+w], mask)[0] >= .6:
+            boxes.append((y, w, h))
+    return document_layout(boxes, prob.size)
+
+
 def pages(path):
     from PIL import Image, ImageOps, ImageSequence
 
@@ -103,7 +158,7 @@ def pages(path):
             bg = Image.new("RGB", image.size, "white")
             bg.paste(image, mask=image.getchannel("A"))
             blank = all(a == b for a, b in bg.getextrema())
-            yield f"## {number} (PaddleOCR-VL-1.5)", "" if blank else read_image(bg)
+            yield f"## {number} (PaddleOCR-VL-1.5)", read_image(bg) if not blank and is_document(bg) else ""
 
 
 def serve():
@@ -122,4 +177,7 @@ def serve():
 
 
 if __name__ == "__main__":
-    serve()
+    if sys.argv[1:] == ["detector"]:
+        detector()
+    else:
+        serve()
