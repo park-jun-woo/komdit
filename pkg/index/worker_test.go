@@ -34,44 +34,60 @@ func TestOCRDeadline(t *testing.T) {
 }
 
 func TestResumeAfterCheckpoint(t *testing.T) {
+	if os.Getenv("KOMDIT_TEST_INTERRUPT") == "1" {
+		db, e := sql.Open("sqlite", home+"/index.db")
+		if e != nil {
+			t.Fatal(e)
+		}
+		calls := 0
+		err := runSync(db, func(path, engine string) (string, error) {
+			calls++
+			if calls == 3 {
+				os.Exit(23)
+			} // Simulate process loss without deferred rollback.
+			return convert(path, engine)
+		})
+		t.Fatalf("expected interruption: %v", err)
+	}
 	t.Chdir(t.TempDir())
 	t.Setenv("KOMDIT_PADDLE_MODEL", "")
 	if err := run("init"); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 51; i++ {
-		if err := os.WriteFile(fmt.Sprintf("%02d.txt", i), []byte(fmt.Sprint(i)), 0600); err != nil {
+	for i := 0; i < 4; i++ {
+		if err := os.WriteFile(fmt.Sprintf("%d.txt", i), []byte(fmt.Sprint(i)), 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestResumeAfterCheckpoint$")
+	cmd.Env = append(os.Environ(), "KOMDIT_TEST_INTERRUPT=1")
+	out, err := cmd.CombinedOutput()
+	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 23 {
+		t.Fatalf("%v %s", err, out)
+	}
+	if err := os.WriteFile("0.txt", []byte("edited"), 0600); err != nil {
+		t.Fatal(err)
 	}
 	db, e := sql.Open("sqlite", home+"/index.db")
 	if e != nil {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	tx, e := db.Begin()
-	if e != nil {
-		t.Fatal(e)
-	}
-	stop := errors.New("interrupted")
-	_, _, e = syncAvailable(tx, convert, func() (*sql.Tx, error) {
-		if err := tx.Commit(); err != nil {
-			return nil, err
+	for _, want := range []int{3, 0} {
+		calls := 0
+		err := runSync(db, func(path, engine string) (string, error) {
+			calls++
+			return convert(path, engine)
+		})
+		if err != nil || calls != want {
+			t.Fatalf("calls=%d want=%d err=%v", calls, want, err)
 		}
-		return nil, stop
-	})
-	if !errors.Is(e, stop) {
-		t.Fatal(e)
-	}
-	tx, e = db.Begin()
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer tx.Rollback()
-	calls := 0
-	n, e := syncFiles(tx, func(p, k string) (string, error) { calls++; return convert(p, k) })
-	if e != nil || n != 0 || calls != 1 {
-		t.Fatalf("failures=%d calls=%d err=%v", n, calls, e)
 	}
 }
 

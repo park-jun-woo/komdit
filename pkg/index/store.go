@@ -133,6 +133,12 @@ func execute(op string, roots ...string) error {
 		}
 		return rows.Err()
 	}
+	var worker ocrWorker
+	defer worker.stop()
+	return runSync(db, worker.convert)
+}
+
+func runSync(db *sql.DB, fn convertFunc) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
@@ -142,19 +148,14 @@ func execute(op string, roots ...string) error {
 			_ = tx.Rollback()
 		}
 	}()
-	var worker ocrWorker
-	defer worker.stop()
-	var checkpoint func() (*sql.Tx, error)
-	if os.Getenv("KOMDIT_PADDLE_MODEL") != "" {
-		checkpoint = func() (*sql.Tx, error) {
-			if err := tx.Commit(); err != nil {
-				return nil, err
-			}
-			tx, err = db.Begin()
-			return tx, err
+	checkpoint := func() (*sql.Tx, error) {
+		if err := tx.Commit(); err != nil {
+			return nil, err
 		}
+		tx, err = db.Begin()
+		return tx, err
 	}
-	failures, partial, err := syncAvailable(tx, worker.convert, checkpoint)
+	failures, partial, err := syncAvailable(tx, fn, checkpoint)
 	if err != nil {
 		return err
 	}

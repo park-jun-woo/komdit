@@ -115,7 +115,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 		if e = publish(r, body); e != nil {
 			return 0, e
 		}
-		if checkpoint != nil && ((i+1)%50 == 0 || (converter(r.path) == paddle && (fresh || r.reason != ""))) {
+		if checkpoint != nil && (fresh || r.reason != "") {
 			tx, e = checkpoint()
 			if e != nil {
 				return 0, e
