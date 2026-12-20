@@ -133,9 +133,7 @@ func execute(op string, roots ...string) error {
 		}
 		return rows.Err()
 	}
-	var worker ocrWorker
-	defer worker.stop()
-	return runSync(db, worker.convert)
+	return runSync(db, convert)
 }
 
 func runSync(db *sql.DB, fn convertFunc) error {

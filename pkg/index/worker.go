@@ -15,11 +15,12 @@ import (
 	"time"
 )
 
-// One serial worker per sync. Only a completed file may enter the cache.
+// One model per sync, with ordered replies for a bounded window. Only a completed file may enter the cache.
 type ocrWorker struct {
-	cmd    *exec.Cmd
-	input  io.WriteCloser
-	output *json.Decoder
+	cmd     *exec.Cmd
+	input   io.WriteCloser
+	output  *json.Decoder
+	pending []string
 }
 
 func minOCRLines() (int, error) {
@@ -105,50 +106,57 @@ func (w *ocrWorker) read(timeout time.Duration) (ocrReply, error) {
 	return reply, err
 }
 
-func (w *ocrWorker) convert(path, name string) (string, error) {
-	if name != paddle {
-		return convert(path, name)
-	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
+func (w *ocrWorker) request(paths []string) (string, error) {
+	absolute := make([]string, len(paths))
+	for i, path := range paths {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return "", err
+		}
+		absolute[i] = abs
 	}
 	if w.cmd == nil {
-		if err = w.start(); err != nil {
+		if err := w.start(); err != nil {
 			return "", err
 		}
 	}
-	ok := false
-	defer func() {
-		if !ok {
-			w.stop()
-		}
-	}()
-	if err = json.NewEncoder(w.input).Encode(abs); err != nil {
+	if err := json.NewEncoder(w.input).Encode(absolute); err != nil {
+		w.stop()
 		return "", err
 	}
+	w.pending = paths
+	return w.next(paths[0])
+}
+
+func (w *ocrWorker) next(path string) (string, error) {
+	if len(w.pending) == 0 || w.pending[0] != path {
+		w.stop()
+		return "", errors.New("OCR reply out of order")
+	}
+	w.pending = w.pending[1:]
 	var body strings.Builder
 	deadline := time.Now().Add(15 * time.Minute)
 	for {
 		result, err := w.read(min(150*time.Second, time.Until(deadline)))
 		if err != nil {
+			w.stop()
 			return "", fmt.Errorf("OCR page %w", err)
 		}
 		if result.Error != "" {
 			return "", fmt.Errorf("OCR: %s", result.Error)
 		}
 		if result.Retry {
-			fmt.Fprintln(os.Stderr, "WARN: OCR memory limit; retrying at lower resolution")
+			fmt.Fprintln(os.Stderr, "WARN: OCR retry with smaller batch or reduced resolution")
 			continue
 		}
 		if result.Done {
-			ok = true
 			if body.Len() == 0 {
 				return "", nil
 			}
-			return cleanBody(name, body.String())
+			return cleanBody(paddle, body.String())
 		}
 		if result.Page == nil {
+			w.stop()
 			return "", errors.New("invalid OCR response")
 		}
 		body.WriteString(*result.Page)

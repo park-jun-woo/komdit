@@ -23,51 +23,104 @@ def load_model():
     folder = Path(os.environ["KOMDIT_PADDLE_MODEL"]).resolve(strict=True)
     processor = AutoProcessor.from_pretrained(folder, local_files_only=True)
     total = torch.cuda.get_device_properties(0).total_memory
-    torch.cuda.set_per_process_memory_fraction(min(0.72, 5 * 2**30 / total))
+    torch.cuda.set_per_process_memory_fraction(min(0.72, 12 * 2**30 / total))
     model = AutoModelForImageTextToText.from_pretrained(
         folder, dtype=torch.bfloat16, local_files_only=True, use_safetensors=True
     ).to("cuda").eval()
+    processor.tokenizer.padding_side = "left"
     return processor, model
 
 
-def read_image(image):
-    import torch
+class NoRepeat:
+    """Index each 24-token sequence once during greedy decoding."""
+    def __init__(self):
+        self.index = []
+        self.previous = []
 
-    # Avoid the quadratic fallback for large GQA inputs on Windows.
-    limits = (2_100_000, 1_003_520) if sys.platform == "win32" else (4_200_000, 2_100_000, 1_003_520)
-    for limit in limits:
-        try:
-            return recognize(image, limit)
-        except torch.cuda.OutOfMemoryError:
-            if limit == 1_003_520:
-                raise
-        gc.collect()
-        torch.cuda.empty_cache()
-        print('{"retry":true}', file=sys.__stdout__, flush=True)
+    def __call__(self, input_ids, scores):
+        first = not self.index
+        tokens = (input_ids if first else input_ids[:, -1:]).tolist()
+        for i, row in enumerate(tokens):
+            if first:
+                self.index.append({})
+                self.previous.append(())
+            prefix = self.previous[i]
+            for token in row:
+                if len(prefix) == 23:
+                    self.index[i].setdefault(prefix, set()).add(token)
+                prefix = (*prefix[-22:], token)
+            self.previous[i] = prefix
+            banned = self.index[i].get(prefix)
+            if banned:
+                scores[i, list(banned)] = -float("inf")
+        return scores
 
 
-def recognize(image, limit):
+def recognize(images, limit):
     import torch
 
     processor, model = load_model()
     processor.image_processor.size["longest_edge"] = limit
-    chat = [{"role": "user", "content": [
+    chats = [[{"role": "user", "content": [
         {"type": "image", "image": image},
         {"type": "text", "text": "OCR:"},
-    ]}]
+    ]}] for image in images]
     x = processor.apply_chat_template(
-        chat, tokenize=True, add_generation_prompt=True,
-        return_dict=True, return_tensors="pt"
+        chats, tokenize=True, add_generation_prompt=True,
+        return_dict=True, return_tensors="pt", processor_kwargs={"padding": True}
     ).to("cuda")
     x.pop("token_type_ids", None)
     x["pixel_values"] = x["pixel_values"].to(torch.bfloat16)
     with torch.inference_mode():
         y = model.generate(**x, do_sample=False, use_cache=True, max_time=105,
-                           max_new_tokens=4100, no_repeat_ngram_size=24)
-    ids = y[0, x["input_ids"].shape[1]:]
-    if len(ids) >= 4100 or ids[-1].item() != model.generation_config.eos_token_id:
-        raise ValueError("OCR output truncated")
-    return processor.decode(ids, skip_special_tokens=True).strip()
+                           max_new_tokens=4100, logits_processor=[NoRepeat()])
+    outputs = []
+    eos = model.generation_config.eos_token_id
+    for ids in y[:, x["input_ids"].shape[1]:].tolist():
+        if eos not in ids:
+            outputs.append(None)
+        else:
+            outputs.append(processor.decode(ids[:ids.index(eos)], skip_special_tokens=True).strip())
+    return outputs
+
+
+def infer(images, notify):
+    import torch
+
+    limits = [2_100_000, 1_003_520]
+    if sys.platform != "win32":
+        limits.insert(0, 4_200_000)
+    for limit in limits:
+        try:
+            results = recognize(images, limit)
+        except torch.cuda.OutOfMemoryError:
+            results = None
+        except Exception as exc:
+            if len(images) == 1:
+                yield type(exc).__name__, None
+                return
+            results = None
+        if results is not None:
+            for image, text in zip(images, results, strict=True):
+                if text is not None:
+                    yield None, text
+                elif len(images) > 1:
+                    notify()
+                    yield from infer([image], notify)
+                else:
+                    yield "TruncatedOutput", None
+            return
+        gc.collect()
+        torch.cuda.empty_cache()
+        if len(images) > 1:
+            mid = len(images) // 2
+            for part in (images[:mid], images[mid:]):
+                notify()
+                yield from infer(part, notify)
+            return
+        if limit != limits[-1]:
+            notify()
+    yield "OutOfMemoryError", None
 
 
 def page_text(doc, index, converter):
@@ -87,7 +140,7 @@ def page_text(doc, index, converter):
         page.close()
     if image.convert("L").getextrema() == (255, 255):
         return "", ""
-    return "PaddleOCR-VL-1.5", read_image(image)
+    return "PaddleOCR-VL-1.5", image
 
 
 @cache
@@ -161,22 +214,52 @@ def pages(path):
             bg = Image.new("RGB", image.size, "white")
             bg.paste(image, mask=image.getchannel("A"))
             blank = all(a == b for a, b in bg.getextrema())
-            yield f"## {number} (PaddleOCR-VL-1.5)", read_image(bg) if not blank and (MIN_LINES == 0 or is_document(bg)) else ""
+            yield f"## {number} (PaddleOCR-VL-1.5)", bg if not blank and (MIN_LINES == 0 or is_document(bg)) else ""
+
+
+def events(paths):
+    for path in paths:
+        try:
+            yield from pages(Path(path))
+        except Exception as exc:
+            yield None, type(exc).__name__
+        else:
+            yield None, None
+
+
+def process(paths, send):
+    from itertools import islice
+
+    stream = events(paths)
+    error = None
+    while True:
+        group = []
+        images = []
+        for title, value in islice(stream, 8):
+            group.append((title, value))
+            if title and not isinstance(value, str):
+                images.append(value)
+                if len(images) == 4:
+                    break
+        if not group:
+            break
+        replies = infer(images, lambda: send({"retry": True}))
+        for title, value in group:
+            if title is None:
+                send({"error": error or value} if error or value else {"done": True})
+                error = None
+                continue
+            if not isinstance(value, str):
+                failure, value = next(replies)
+                error = error or failure
+            send({"page": f"{title}\n\n{value}\n\n" if value else ""})
 
 
 def serve():
     output = sys.stdout
     sys.stdout = sys.stderr
     for line in sys.stdin:
-        try:
-            for title, text in pages(Path(json.loads(line))):
-                page = f"{title}\n\n{text}\n\n" if text else ""
-                print(json.dumps({"page": page}), file=output, flush=True)
-            print('{"done":true}', file=output, flush=True)
-        except Exception as exc:
-            # Do not copy document contents or stack traces into logs.
-            print(json.dumps({"error": type(exc).__name__}), file=output, flush=True)
-            return
+        process(json.loads(line), lambda msg: print(json.dumps(msg), file=output, flush=True))
 
 
 if __name__ == "__main__":

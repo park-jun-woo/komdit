@@ -116,7 +116,7 @@ func convert(path, name string) (string, error) {
 	if name == paddle {
 		var worker ocrWorker
 		defer worker.stop()
-		return worker.convert(path, name)
+		return worker.request([]string{path})
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()

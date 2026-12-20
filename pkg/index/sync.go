@@ -62,6 +62,8 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 	}
 	ready := enabled && paddleReady()
 	checkedDetector, imagesReady := false, false
+	var worker ocrWorker
+	defer worker.stop()
 	deleted, failed, converted := 0, 0, 0
 	for _, r := range old {
 		if !used[r.id] {
@@ -92,7 +94,16 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 				}
 				available = imagesReady
 			}
-			body, fresh, e = loadBody(tx, r, fn, available, lines)
+			convertOne := func(path, engine string) (string, error) {
+				if engine != paddle {
+					return fn(path, engine)
+				}
+				if len(worker.pending) == 0 {
+					return worker.request(ocrWindow(tx, now[i:], lines))
+				}
+				return worker.next(path)
+			}
+			body, fresh, e = loadBody(tx, r, convertOne, available, lines)
 			if e != nil {
 				return 0, e
 			}
@@ -168,6 +179,39 @@ func publish(r *record, body string) error {
 
 type convertFunc func(string, string) (string, error)
 
+func ocrKey(r *record, lines int) string {
+	ext := strings.ToLower(filepath.Ext(r.path))
+	key := paddle + ":" + ext + ":" + r.digest
+	if ext == ".pdf" {
+		return "kv1:" + key
+	}
+	if lines == 3 {
+		return "scan1:" + key
+	}
+	return fmt.Sprintf("scan1:min%d:%s", lines, key)
+}
+
+// Only prefetch contiguous cache misses with the same detector requirements.
+// Results still pass through loadBody's digest check and per-file commit.
+func ocrWindow(tx *sql.Tx, records []*record, lines int) []string {
+	paths := []string{records[0].path}
+	seen := map[string]bool{ocrKey(records[0], lines): true}
+	pdf := strings.EqualFold(filepath.Ext(paths[0]), ".pdf")
+	for _, r := range records[1:] {
+		if len(paths) >= 4 || r.state == "deleted" || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+			break
+		}
+		key := ocrKey(r, lines)
+		var found int
+		if seen[key] || !errors.Is(tx.QueryRow("SELECT 1 FROM cache WHERE key=?", key).Scan(&found), sql.ErrNoRows) {
+			break
+		}
+		paths = append(paths, r.path)
+		seen[key] = true
+	}
+	return paths
+}
+
 func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (string, bool, error) {
 	primary := converter(r.path)
 	engines := []string{primary}
@@ -185,15 +229,7 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		if engine == "go-fast" && primary != "go-fast" || engine == paddle {
 			cacheKey = engine + ":" + key
 			if engine == paddle {
-				if len(engines) == 1 {
-					if lines == 3 {
-						cacheKey = "scan1:" + cacheKey
-					} else {
-						cacheKey = fmt.Sprintf("scan1:min%d:%s", lines, cacheKey)
-					}
-				} else {
-					cacheKey = "kv1:" + cacheKey
-				}
+				cacheKey = ocrKey(r, lines)
 			}
 		}
 		var body string

@@ -135,3 +135,40 @@ func TestImageCacheByMinimum(t *testing.T) {
 		}
 	}
 }
+
+func TestOCRWindow(t *testing.T) {
+	t.Setenv("KOMDIT_PADDLE_MODEL", "test")
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(schema); err != nil {
+		t.Fatal(err)
+	}
+	var records []*record
+	for i := 0; i < 6; i++ {
+		records = append(records, &record{path: fmt.Sprintf("%d.pdf", i), digest: fmt.Sprint(i)})
+	}
+	check := func(n int) {
+		t.Helper()
+		if got := len(ocrWindow(tx, records, 3)); got != n {
+			t.Fatalf("window: got %d want %d", got, n)
+		}
+	}
+	check(4)
+	records[2].path = "2.jpg"
+	check(2)
+	records[2].path = "2.pdf"
+	records[2].digest = "0"
+	check(2)
+	if _, err = tx.Exec("INSERT INTO cache VALUES (?,?)", ocrKey(records[1], 3), ""); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+}

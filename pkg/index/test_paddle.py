@@ -17,9 +17,9 @@ class DocumentTest(unittest.TestCase):
         image.putpixel((1, 1), (0, 0, 0))
         with patch("PIL.Image.open", return_value=image), patch.object(
             paddle, "is_document", return_value=False
-        ), patch.object(paddle, "read_image") as read:
+        ) as check:
             self.assertEqual(list(paddle.pages(paddle.Path("photo.jpg")))[0][1], "")
-            read.assert_not_called()
+            check.assert_called_once()
 
     @patch.object(paddle, "MIN_LINES", 4)
     def test_four_lines(self):
@@ -33,6 +33,46 @@ class DocumentTest(unittest.TestCase):
         image.putpixel((1, 1), (0, 0, 0))
         with patch("PIL.Image.open", return_value=image), patch.object(
             paddle, "is_document"
-        ) as check, patch.object(paddle, "read_image", return_value="ok"):
-            self.assertEqual(list(paddle.pages(paddle.Path("photo.jpg")))[0][1], "ok")
+        ) as check:
+            self.assertIsInstance(list(paddle.pages(paddle.Path("photo.jpg")))[0][1], Image.Image)
             check.assert_not_called()
+
+    def test_mixed_files(self):
+        events = [("p1", 1), ("p2", "plain"), (None, None),
+                  ("p3", 2), (None, None), ("p4", 3), (None, None),
+                  ("p5", 4), (None, None)]
+        sent = []
+        with patch.object(paddle, "events", return_value=iter(events)), patch.object(
+            paddle, "infer", side_effect=lambda group, _: iter(
+                ("failed", None) if i == 2 else (None, str(i)) for i in group
+            )
+        ):
+            paddle.process([], sent.append)
+        self.assertEqual(sent, [
+            {"page": "p1\n\n1\n\n"}, {"page": "p2\n\nplain\n\n"}, {"done": True},
+            {"page": ""}, {"error": "failed"}, {"page": "p4\n\n3\n\n"},
+            {"done": True}, {"page": "p5\n\n4\n\n"}, {"done": True},
+        ])
+
+    def test_split_and_retry(self):
+        import torch
+
+        def recognize(group, limit):
+            if len(group) > 2:
+                raise torch.cuda.OutOfMemoryError()
+            return [None if item == 2 and len(group) > 1 else str(item) for item in group]
+
+        with patch.object(paddle, "recognize", side_effect=recognize):
+            results = list(paddle.infer([1, 2, 3, 4], lambda: None))
+        self.assertEqual(results, [(None, str(i)) for i in range(1, 5)])
+
+    def test_repeat_index(self):
+        import torch
+        from transformers import NoRepeatNGramLogitsProcessor
+
+        fast, original = paddle.NoRepeat(), NoRepeatNGramLogitsProcessor(24)
+        tokens = torch.tensor([list(range(25)) * 3, [0, 1, 2] * 25])
+        for end in range(28, 76):
+            ids = tokens[:, :end]
+            scores = torch.zeros((2, 32))
+            self.assertTrue(torch.equal(fast(ids, scores.clone()), original(ids, scores.clone())))
