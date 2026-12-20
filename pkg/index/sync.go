@@ -10,7 +10,18 @@ import (
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
-	now, e := scan()
+	// Older workspaces always indexed their working directory.
+	root := "."
+	var configured int
+	if err := tx.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='source'").Scan(&configured); err != nil {
+		return 0, err
+	}
+	if configured != 0 {
+		if err := tx.QueryRow("SELECT root FROM source").Scan(&root); err != nil {
+			return 0, err
+		}
+	}
+	now, e := scan(root)
 	if e != nil {
 		return 0, e
 	}

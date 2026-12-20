@@ -72,6 +72,22 @@ active=1 converted=1 failed=0 deleted=0
 
 `active`는 현재 유효한 사본 수, `converted`는 이번에 새로 변환한 수입니다. `failed`가 0보다 크면 `komdit status`에서 실패한 경로와 사유를 확인합니다.
 
+#### 원본과 검색 폴더를 다른 드라이브에 두기
+
+Google Drive의 원본을 읽고 로컬에만 사본과 색인을 저장하려면 빈 작업 폴더에서 처음 한 번 원본을 지정합니다.
+
+```powershell
+New-Item -ItemType Directory -Path 'C:\komdit\업무자료'
+Set-Location 'C:\komdit\업무자료'
+komdit init --source 'H:\내 드라이브\업무자료'
+komdit sync
+komdit watch
+```
+
+원본 경로는 로컬 색인에 저장됩니다. 이후 같은 작업 폴더에서 `sync` 또는 `watch`를 실행하세요. 원본 폴더에 연결할 수 없으면 검사를 중단하고 기존 사본을 유지합니다. 원본 아래에 별도 작업 폴더를 만들 수 없습니다.
+
+매 검사에서 지원 파일 전체를 읽어 해시를 계산합니다. 온라인 전용 파일은 다운로드될 수 있으므로 자료가 많으면 우선 `sync`로 소요 시간과 디스크 사용량을 확인하세요.
+
 ### 3. 본문에서 찾고 원본 열기
 
 PowerShell만으로도 여러 표현을 한 번에 찾을 수 있습니다.

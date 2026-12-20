@@ -9,7 +9,7 @@ import (
 )
 
 func Init(ctx toulmin.Context, backing toulmin.Backing) error {
-	if err := 색인.Init(ctx, nil); err != nil {
+	if err := 색인.Init(ctx, toulmin.Backing{toulmin.InSpec{Name: "source", Value: toulmin.CtxRef{Path: []string{"request", "source"}}}}); err != nil {
 		return err
 	}
 	if err := 응답.NoContent(ctx, nil); err != nil {

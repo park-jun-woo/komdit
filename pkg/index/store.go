@@ -7,11 +7,14 @@ import (
 	"fmt"
 	_ "modernc.org/sqlite"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
 const home = ".komdit"
 const schema = `
+CREATE TABLE source(root TEXT NOT NULL);
 CREATE TABLE files(id INTEGER PRIMARY KEY,path TEXT,identity TEXT,digest TEXT,state TEXT,reason TEXT);
 CREATE TABLE cache(key TEXT PRIMARY KEY,body TEXT NOT NULL);`
 
@@ -35,7 +38,48 @@ func watch(c any) error {
 	}
 }
 
-func run(op string) error {
+func run(op string) error { return execute(op, ".") }
+
+func initialize(root string) error {
+	if root == "" {
+		return errors.New("source is empty")
+	}
+	if root != "." {
+		abs, e := filepath.Abs(root)
+		if e != nil {
+			return e
+		}
+		src, e := filepath.EvalSymlinks(abs)
+		if e != nil {
+			return e
+		}
+		info, e := os.Stat(src)
+		if e != nil {
+			return e
+		}
+		if !info.IsDir() {
+			return errors.New("source must be a directory")
+		}
+		wd, e := os.Getwd()
+		if e != nil {
+			return e
+		}
+		wd, e = filepath.EvalSymlinks(wd)
+		if e != nil {
+			return e
+		}
+		if rel, err := filepath.Rel(src, wd); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			if rel != "." {
+				return errors.New("workspace must not be inside source")
+			}
+			src = "."
+		}
+		root = src
+	}
+	return execute("init", root)
+}
+
+func execute(op, root string) error {
 	if op == "init" {
 		if _, e := os.Lstat("docs"); !os.IsNotExist(e) {
 			return errors.New("docs already exists; refusing to overwrite")
@@ -62,8 +106,18 @@ func run(op string) error {
 	}
 	defer db.Close()
 	if op == "init" {
-		_, err = db.Exec(schema)
-		return err
+		tx, e := db.Begin()
+		if e != nil {
+			return e
+		}
+		defer tx.Rollback()
+		if _, e = tx.Exec(schema); e != nil {
+			return e
+		}
+		if _, e = tx.Exec("INSERT INTO source VALUES (?)", root); e != nil {
+			return e
+		}
+		return tx.Commit()
 	}
 	if op == "status" {
 		rows, err := db.Query("SELECT state,count(*) FROM files GROUP BY state")

@@ -248,9 +248,20 @@ func run() int {
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
-			args:  []input{},
-			flags: []input{},
-			flow:  flowInit.Init, tx: false,
+			args: []input{},
+			flags: []input{
+				{
+					name: "source", kind: "string",
+					required: false, many: false, hidden: false,
+					minimum: 0, maximum: 0,
+					choices: []string{},
+
+					usage:  "원본 문서 폴더",
+					env:    []string{},
+					values: []string{"."},
+				},
+			},
+			flow: flowInit.Init, tx: false,
 			exits: []exitCode{},
 		},
 		{

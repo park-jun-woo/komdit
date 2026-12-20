@@ -31,14 +31,21 @@ func inspect(path string) (*record, error) {
 	}
 	return &record{path: path, key: identity(f), digest: fmt.Sprintf("%x", h.Sum(nil)), modified: s.ModTime().UTC().Format("2006-01-02T15:04:05.999999999Z")}, nil
 }
-func scan() ([]*record, error) {
+func scan(root string) ([]*record, error) {
 	var list []*record
-	e := filepath.WalkDir(".", func(p string, d fs.DirEntry, e error) error {
+	info, e := os.Lstat(root)
+	if e != nil {
+		return nil, e
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("source is not a directory")
+	}
+	e = filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
 		if e != nil {
 			return e
 		}
 		if d.IsDir() {
-			if strings.EqualFold(p, "docs") || strings.EqualFold(p, home) || strings.EqualFold(d.Name(), ".git") {
+			if (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), ".git") {
 				return filepath.SkipDir
 			}
 			return nil

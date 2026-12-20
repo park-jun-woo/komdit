@@ -4,6 +4,8 @@ commands:
   "komdit init":
     kind: action
     summary: 검색 색인을 초기화한다.
+    flags:
+      - {name: source, type: string, default: ".", summary: 원본 문서 폴더}
   "komdit sync":
     kind: action
     summary: 문서 변경 사항을 반영한다.
