@@ -49,6 +49,26 @@ Get-Command unhwp
 Get-Command markitdown
 ```
 
+### 스캔 PDF와 독립 이미지에는 PaddleOCR-VL-1.5 권장
+
+[한국어 스캔 PDF 실험](https://www.parkjunwoo.com/ko/paddleocr-korean-pdf/)에 사용한 [PaddleOCR-VL-1.5](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.5)를 로컬에서 실행할 수 있습니다. 기본 설치에서는 OCR이 꺼져 있습니다. 활성화하면 모든 관리 폴더에 적용됩니다.
+
+1. Python 3.12 가상환경에서 [CUDA용 PyTorch](https://pytorch.org/get-started/locally/)를 설치합니다. CUDA와 BF16을 기본 지원하는 NVIDIA GPU가 필요합니다.
+2. 공식 모델 저장소에서 가중치와 토크나이저, 설정 파일을 포함한 모델 폴더를 미리 받습니다. 실행 파일에 모델과 Python은 포함되지 않습니다.
+3. 같은 PowerShell에서 다음을 실행합니다. 모델 경로를 실제 폴더로 바꾸세요.
+
+```powershell
+python -m pip install "markitdown[pdf]==0.1.10" "transformers==5.5.4" pillow pypdfium2
+$env:KOMDIT_PADDLE_MODEL = "C:\Models\PaddleOCR-VL-1.5"
+```
+
+이 창에서 아래 동기화를 진행하세요. 이미 실행 중인 watch는 새 설정으로 다시 시작해야 합니다. 설정을 해제하려면 이 환경변수를 비운 뒤 다시 실행하세요.
+
+- PDF는 쪽별로 MarkItDown을 먼저 실행하고 결과가 빈 쪽만 OCR합니다. 쪽 번호만 텍스트인 스캔본은 누락될 수 있습니다.
+- JPG/JPEG/JFIF, PNG, BMP, TIFF, WebP, GIF, AVIF 파일은 직접 읽습니다. 지원 여부는 Pillow 코덱에 따릅니다. 사진 속 글자를 놓치거나 없는 글자를 생성할 수 있습니다. 문서 내부에 삽입된 이미지 추출은 지원하지 않습니다.
+- OCR 설정 시 Python, CUDA, BF16, 필수 모듈이나 모델 파일을 사용할 수 없으면 동기화 시작 시 `WARN`을 표준 오류로 출력합니다. 기존 OCR 캐시는 재사용하고, 새 이미지는 건너뛰며 PDF는 일반 변환을 시도합니다. CPU나 클라우드 OCR로 자동 전환하지 않습니다.
+- 검색용 Markdown과 캐시에는 인식한 개인정보도 남을 수 있습니다. 저장 폴더의 접근 권한과 외부 동기화 설정을 확인하세요.
+
 ### 2. 작은 폴더에서 첫 동기화
 
 처음에는 테스트 문서 몇 개만 넣은 폴더에서 실행하세요. 아래 경로는 실제 폴더에 맞게 바꿉니다.
@@ -176,7 +196,7 @@ Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
 [go-fast](https://github.com/go-fast-docs/go-fast) v0.10.0은 실행 파일에 포함됩니다. MarkItDown 실행 실패, 빈 출력, 잘못된 UTF-8 또는 NUL 문자가 있으면 go-fast로 다시 시도합니다. 정상 출력에서 표 일부가 빠진 경우까지 자동으로 판별하지는 않습니다.
 
 - **캐시** — 확장자와 내용이 같으면 변환 결과를 재사용합니다. 변환기를 나중에 설치해도 내용이 그대로라면 이전 결과가 남을 수 있습니다. 사본 상단의 `converter`로 실제 사용한 도구를 확인하세요.
-- **스캔 PDF** — 이미지 OCR은 포함하지 않습니다. [텍스트 PDF와 스캔본 구별하기](https://www.parkjunwoo.com/ko/markitdown-install-and-ocr-setup/)
+- **스캔 PDF** — 로컬 OCR을 설정해야 합니다. [텍스트 PDF와 스캔본 구별하기](https://www.parkjunwoo.com/ko/markitdown-install-and-ocr-setup/)
 - **한글 문서** — 표 안의 금액과 작성 예시는 원본에서 다시 확인하세요. [클로드·코덱스로 한글 HWP 파일 읽기](https://www.parkjunwoo.com/ko/hwp-to-markdown/)
 - **메일** — MBOX는 개별 메일마다 분리하지 않고 파일당 MD 한 개를 만듭니다.
 

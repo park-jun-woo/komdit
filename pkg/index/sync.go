@@ -55,6 +55,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int
 		return 0, e
 	}
 	used := match(old, now)
+	ready := os.Getenv("KOMDIT_PADDLE_MODEL") != "" && paddleReady()
 	deleted, failed, converted := 0, 0, 0
 	for _, r := range old {
 		if !used[r.id] {
@@ -77,7 +78,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int
 		var body string
 		if r.state != "deleted" {
 			var fresh bool
-			body, fresh, e = loadBody(tx, r, fn)
+			body, fresh, e = loadBody(tx, r, fn, ready)
 			if e != nil {
 				return 0, e
 			}
@@ -85,6 +86,9 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int
 				converted++
 			}
 			r.state = "active"
+			if body == "" && r.engine == paddle {
+				r.state = "empty"
+			}
 			if r.reason != "" {
 				r.state = "failed"
 				failed++
@@ -143,10 +147,12 @@ func publish(r *record, body string) error {
 
 type convertFunc func(string, string) (string, error)
 
-func loadBody(tx *sql.Tx, r *record, fn convertFunc) (string, bool, error) {
+func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool) (string, bool, error) {
 	primary := converter(r.path)
 	engines := []string{primary}
-	if primary == "markitdown" {
+	if primary == paddle && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+		engines = append(engines, "markitdown", "go-fast")
+	} else if primary == "markitdown" {
 		engines = append(engines, "go-fast")
 	}
 	key := strings.ToLower(filepath.Ext(r.path)) + ":" + r.digest
@@ -155,7 +161,7 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc) (string, bool, error) {
 		r.engine = engine
 		cacheKey := key
 		// Existing cache keys identify the original default converter.
-		if engine != primary {
+		if engine == "go-fast" && primary != "go-fast" || engine == paddle {
 			cacheKey = engine + ":" + key
 		}
 		var body string
@@ -166,11 +172,20 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc) (string, bool, error) {
 		if !errors.Is(err, sql.ErrNoRows) {
 			return "", false, err
 		}
+		if engine == paddle && !ready {
+			if len(engines) == 1 {
+				return "", false, nil
+			}
+			continue
+		}
 		body, err = fn(r.path, engine)
-		if err == nil && strings.TrimSpace(body) == "" {
+		if err == nil && engine != paddle && strings.TrimSpace(body) == "" {
 			err = errors.New("empty conversion")
 		}
 		if err != nil {
+			if engine == paddle {
+				fmt.Fprintf(os.Stderr, "WARN: %s failed for %q: %v\n", paddle, r.path, err)
+			}
 			failures = append(failures, err)
 			continue
 		}

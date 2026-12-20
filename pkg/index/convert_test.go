@@ -8,6 +8,7 @@ import (
 )
 
 func TestDocumentFormats(t *testing.T) {
+	t.Setenv("KOMDIT_PADDLE_MODEL", "")
 	for path, want := range map[string]string{
 		"공유 문서/보고서.HwP": "unhwp", "1.hwpx": "unhwp", "계약서.DocX": "markitdown",
 		"장부.XLSX": "markitdown", "1.pptx": "markitdown", "1.pdf": "markitdown",
@@ -20,6 +21,7 @@ func TestDocumentFormats(t *testing.T) {
 }
 
 func TestFastRouting(t *testing.T) {
+	t.Setenv("KOMDIT_PADDLE_MODEL", "")
 	for _, ext := range strings.Fields("doc ppt xls tsv txt eml msg mbox odt ods odp rtf") {
 		if converter("한글."+ext) != "go-fast" {
 			t.Error(ext)
@@ -56,6 +58,54 @@ func TestFastFallback(t *testing.T) {
 			if err != nil || !strings.Contains(string(b), "converter: go-fast") || !strings.Contains(string(b), "배추") {
 				t.Fatalf("%s %v %s", file, err, b)
 			}
+		}
+	}
+}
+
+func TestOCRUnavailable(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("KOMDIT_PADDLE_MODEL", "")
+	if supported("a.png") {
+		t.Fatal("OCR should be opt-in")
+	}
+	if err := run("init"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"a.PNG", "b.TIFF"} {
+		if err := os.WriteFile(path, []byte("sample"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, enabled := range []bool{false, true} {
+		if enabled {
+			t.Setenv("KOMDIT_PADDLE_MODEL", t.TempDir())
+			if converter("file.PDF") != paddle || converter("file.png") != paddle || converter("file.docx") != "markitdown" {
+				t.Fatal("unexpected routing")
+			}
+		}
+		out, err := os.CreateTemp(t.TempDir(), "stderr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		prev := os.Stderr
+		os.Stderr = out
+		err = run("sync")
+		os.Stderr = prev
+		out.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(out.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 0
+		if enabled {
+			want = 1
+		}
+		if strings.Count(string(data), "WARN: PaddleOCR disabled") != want {
+			t.Fatalf("unexpected warnings: %s", data)
 		}
 	}
 }

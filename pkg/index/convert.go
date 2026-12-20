@@ -2,6 +2,7 @@ package index
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	gofast "github.com/go-fast-docs/go-fast"
 	core "github.com/go-fast-docs/go-fast-core"
@@ -13,11 +14,77 @@ import (
 	"unicode/utf8"
 )
 
+//go:embed paddle.py
+var paddleScript string
+
+const paddle = "paddleocr-vl-1.5"
+
+func paddleReady() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	check := exec.CommandContext(ctx, "python", "-P", "-c", `
+import sys
+try:
+    import torch
+except ImportError:
+    sys.exit(10)
+if not torch.cuda.is_available():
+    sys.exit(11)
+if not torch.cuda.is_bf16_supported(including_emulation=False):
+    sys.exit(12)
+try:
+    from markitdown import MarkItDown
+    from transformers import AutoProcessor, AutoModelForImageTextToText
+    import pypdfium2, PIL
+except ImportError:
+    sys.exit(13)
+`)
+	reason := ""
+	if err := check.Run(); err != nil {
+		reason = "Python 3.11+ or OCR runtime unavailable"
+		if e, ok := err.(*exec.ExitError); ok {
+			switch e.ExitCode() {
+			case 10:
+				reason = "PyTorch not installed"
+			case 11:
+				reason = "CUDA GPU unavailable"
+			case 12:
+				reason = "GPU lacks native BF16 support"
+			case 13:
+				reason = "missing OCR Python dependencies"
+			}
+		}
+	} else {
+		dir := os.Getenv("KOMDIT_PADDLE_MODEL")
+		for _, file := range []string{"model.safetensors", "config.json", "preprocessor_config.json", "tokenizer.json"} {
+			if info, err := os.Stat(filepath.Join(dir, file)); err != nil || !info.Mode().IsRegular() {
+				reason = "check KOMDIT_PADDLE_MODEL: missing " + file
+				break
+			}
+		}
+	}
+	if reason != "" {
+		fmt.Fprintf(os.Stderr, "WARN: PaddleOCR disabled (%s). Skipping uncached images; PDFs use standard conversion.\n", reason)
+		return false
+	}
+	return true
+}
+
 func converter(path string) string {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".hwp", ".hwpx":
 		return "unhwp"
-	case ".docx", ".xlsx", ".pptx", ".pdf", ".html", ".htm", ".csv":
+	case ".pdf":
+		if os.Getenv("KOMDIT_PADDLE_MODEL") != "" {
+			return paddle
+		}
+		return "markitdown"
+	case ".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".gif", ".avif", ".jfif":
+		if os.Getenv("KOMDIT_PADDLE_MODEL") != "" {
+			return paddle
+		}
+		return ""
+	case ".docx", ".xlsx", ".pptx", ".html", ".htm", ".csv":
 		return "markitdown"
 	case ".doc", ".ppt", ".xls", ".tsv", ".txt", ".eml", ".msg", ".mbox", ".odt", ".ods", ".odp", ".rtf":
 		return "go-fast"
@@ -36,7 +103,11 @@ func convert(path, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	limit := 3 * time.Minute
+	if name == paddle {
+		limit = 2 * time.Hour
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	if name == "go-fast" {
 		return readFast(ctx, abs)
@@ -45,15 +116,26 @@ func convert(path, name string) (string, error) {
 	if name == "unhwp" {
 		args = []string{"md", abs}
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
+	program := name
+	if name == paddle {
+		program = "python"
+		args = []string{"-P", "-c", paddleScript, abs, os.Getenv("KOMDIT_PADDLE_MODEL")}
+	}
+	cmd := exec.CommandContext(ctx, program, args...)
 	// Windows pipes otherwise use the locale encoding for Python stdout.
 	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "UNHWP_NO_UPDATE_CHECK=1")
+	if name == paddle {
+		cmd.Env = append(cmd.Env, "HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1", "TRANSFORMERS_OFFLINE=1")
+	}
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		return "", fmt.Errorf("%s: %w", name, ctx.Err())
 	}
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", name, err)
+	}
+	if name == paddle && len(out) == 0 {
+		return "", nil
 	}
 	return cleanBody(name, string(out))
 }
