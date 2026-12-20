@@ -86,10 +86,20 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(top.height + bottom.height, page.height)
         for parts, expected in [
             (["top", "bottom"], (None, "top\nbottom")),
-            (["top", None], ("TruncatedOutput", None)),
             (["", "bottom"], ("TruncatedOutput", None)),
         ]:
             with patch.object(paddle, "recognize", side_effect=[[None, "other"], parts]) as run:
                 out = list(paddle.infer([page, page], lambda: None))
                 self.assertEqual(out, [expected, (None, "other")])
                 self.assertEqual(run.call_count, 2)
+
+    def test_only_truncated_half_is_split_again(self):
+        page = Image.new("RGB", (300, 500), "white")
+        for last, expected in [
+            (["a", "b"], (None, "first\na\nb")),
+            (["a", None], ("TruncatedOutput", None)),
+        ]:
+            with patch.object(paddle, "recognize", side_effect=[[None], ["first", None], last]) as run:
+                self.assertEqual(list(paddle.infer([page], lambda: None)), [expected])
+                self.assertEqual(run.call_count, 3)
+                self.assertEqual(sum(im.height for im in run.call_args.args[0]), 250)

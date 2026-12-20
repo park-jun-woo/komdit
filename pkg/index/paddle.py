@@ -98,20 +98,20 @@ def split_page(image):
     return [image.crop((0, 0, width, cut)), image.crop((0, cut, width, height))]
 
 
-def recover_page(image, notify):
+def recover_page(image, notify, remaining):
     parts = split_page(image)
     if not parts:
         return "TruncatedOutput", None
     notify()
     lines = []
-    for error, text in infer(parts, notify, allow_split=False):
+    for error, text in infer(parts, notify, remaining=remaining):
         if error or not text:
             return error or "TruncatedOutput", None
         lines.append(text)
     return None, "\n".join(lines)
 
 
-def infer(images, notify, allow_split=True):
+def infer(images, notify, remaining=2):
     import torch
 
     limits = [2_100_000, 1_003_520]
@@ -131,8 +131,8 @@ def infer(images, notify, allow_split=True):
             for image, text in zip(images, results, strict=True):
                 if text is not None:
                     yield None, text
-                elif allow_split:
-                    yield recover_page(image, notify)
+                elif remaining > 0:
+                    yield recover_page(image, notify, remaining - 1)
                 else:
                     yield "TruncatedOutput", None
             return
@@ -142,7 +142,7 @@ def infer(images, notify, allow_split=True):
             mid = len(images) // 2
             for part in (images[:mid], images[mid:]):
                 notify()
-                yield from infer(part, notify, allow_split)
+                yield from infer(part, notify, remaining)
             return
         if limit != limits[-1]:
             notify()

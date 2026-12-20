@@ -158,7 +158,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 			if body == "" && r.engine == paddle {
 				r.state = "empty"
 			}
-			if r.reason != "" {
+			if r.reason != "" && body == "" {
 				r.state = "failed"
 				failed++
 				fmt.Fprintf(os.Stderr, "%q: %q\n", r.path, r.reason)
@@ -257,6 +257,7 @@ func ocrWindow(tx *sql.Tx, records []*record, lines int) []string {
 }
 
 func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (string, bool, error) {
+	r.reason = ""
 	primary := converter(r.path)
 	engines := []string{primary}
 	if primary == paddle && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
@@ -296,6 +297,7 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		}
 		if err != nil {
 			if engine == paddle {
+				r.reason = fmt.Sprintf("WARN: OCR unavailable (%v); fallback text may be incomplete", err)
 				fmt.Fprintf(os.Stderr, "WARN: %s failed for %q: %v\n", paddle, r.path, err)
 			}
 			failures = append(failures, err)

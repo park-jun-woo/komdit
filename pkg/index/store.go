@@ -119,7 +119,7 @@ func execute(op string, roots ...string) error {
 		if err = rows.Err(); err != nil {
 			return err
 		}
-		rows, err = db.Query("SELECT path,reason FROM files WHERE state='failed'")
+		rows, err = db.Query("SELECT path,reason FROM files WHERE state='failed' OR (state='active' AND reason!='')")
 		if err != nil {
 			return err
 		}

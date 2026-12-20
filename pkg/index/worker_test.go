@@ -213,3 +213,42 @@ func TestDeferredRetries(t *testing.T) {
 		}
 	}
 }
+
+func TestPDFFallbackWarning(t *testing.T) {
+	t.Setenv("KOMDIT_PADDLE_MODEL", "test")
+	path := t.TempDir() + "/test.pdf"
+	if err := os.WriteFile(path, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := inspect(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(schema); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		body, _, err := loadBody(tx, r, func(path, engine string) (string, error) {
+			if engine == paddle && i < 2 {
+				return "", errors.New("TruncatedOutput")
+			}
+			if engine == paddle {
+				return "full", nil
+			}
+			return "fallback", nil
+		}, true, 3)
+		if err != nil || i < 2 && (body != "fallback" || r.reason == "") || i == 2 && (body != "full" || r.reason != "") {
+			t.Fatalf("pass=%d body=%q reason=%q err=%v", i, body, r.reason, err)
+		}
+	}
+}
