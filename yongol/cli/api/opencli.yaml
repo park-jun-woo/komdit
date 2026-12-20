@@ -37,7 +37,9 @@ commands:
     description: |-
       원본 해시를 확인하고 docs의 검색용 사본을 갱신합니다.
       중단 후 같은 작업 폴더와 설정에서 komdit sync를 다시 실행하세요.
-      저장한 변환 결과는 재사용하고 미완료 파일과 실패한 파일은 다시 시도합니다.
+      저장한 결과는 재사용합니다. deferred는 원본이 그대로인 실패 파일과
+      OCR 결과가 없는 기존 PDF를 새 문서 뒤로 미룬 건수입니다.
+      OCR 출력이 잘리면 해당 쪽을 위아래로 한 번 나눠 다시 읽습니다.
 
       선택 사항 · 로컬 OCR (PowerShell)
         $env:KOMDIT_PADDLE_MODEL = 'C:\Models\PaddleOCR-VL-1.5'

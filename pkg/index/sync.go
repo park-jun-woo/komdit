@@ -36,15 +36,48 @@ func syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error
 	return n, partial, e
 }
 
+// Defer unchanged failures and PDFs that previously needed a fallback.
+// Keep cache hits in the first pass so progress includes saved files.
+func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
+	previous := make(map[int64]*record, len(old))
+	for _, r := range old {
+		previous[r.id] = r
+	}
+	first := now[:0]
+	var retries []*record
+	for _, r := range now {
+		prior := previous[r.id]
+		retry := false
+		if prior != nil && prior.digest == r.digest {
+			retry = prior.state == "failed"
+			if !retry && ready && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+				var hit int
+				err := tx.QueryRow("SELECT 1 FROM cache WHERE key=?", ocrKey(r, 3)).Scan(&hit)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return 0, err
+				}
+				retry = errors.Is(err, sql.ErrNoRows)
+			}
+		}
+		if retry {
+			retries = append(retries, r)
+		} else {
+			first = append(first, r)
+		}
+	}
+	copy(now[len(first):], retries)
+	return len(first), nil
+}
+
 func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, checkpoint func() (*sql.Tx, error)) (int, error) {
-	rows, e := tx.Query("SELECT id,path,identity,digest FROM files WHERE state!='deleted'")
+	rows, e := tx.Query("SELECT id,path,identity,digest,state FROM files WHERE state!='deleted'")
 	if e != nil {
 		return 0, e
 	}
 	var old []*record
 	for rows.Next() {
 		r := new(record)
-		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest); e != nil {
+		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest, &r.state); e != nil {
 			return 0, e
 		}
 		if !belongsToAny(offline, r.path) {
@@ -61,6 +94,13 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 		return 0, err
 	}
 	ready := enabled && paddleReady()
+	retryAt, err := deferRetries(tx, old, now, ready)
+	if err != nil {
+		return 0, err
+	}
+	if retryAt < len(now) {
+		fmt.Printf("deferred=%d\n", len(now)-retryAt)
+	}
 	checkedDetector, imagesReady := false, false
 	var worker ocrWorker
 	defer worker.stop()
@@ -99,7 +139,11 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 					return fn(path, engine)
 				}
 				if len(worker.pending) == 0 {
-					return worker.request(ocrWindow(tx, now[i:], lines))
+					window := now[i:]
+					if i < retryAt {
+						window = now[i:retryAt]
+					}
+					return worker.request(ocrWindow(tx, window, lines))
 				}
 				return worker.next(path)
 			}

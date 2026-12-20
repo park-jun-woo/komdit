@@ -84,7 +84,34 @@ def recognize(images, limit):
     return outputs
 
 
-def infer(images, notify):
+def split_page(image):
+    # Choose a light row near the middle to avoid cutting through a line.
+    import numpy as np
+
+    width, height = image.size
+    if height < 64:
+        return []
+    top, bottom = height * 2 // 5, height * 3 // 5
+    band = np.asarray(image.crop((0, top, width, bottom)).convert("L"))
+    ink = (band < 175).mean(axis=1)
+    cut = min(range(top, bottom), key=lambda y: (ink[y-top], abs(y-height//2)))
+    return [image.crop((0, 0, width, cut)), image.crop((0, cut, width, height))]
+
+
+def recover_page(image, notify):
+    parts = split_page(image)
+    if not parts:
+        return "TruncatedOutput", None
+    notify()
+    lines = []
+    for error, text in infer(parts, notify, allow_split=False):
+        if error or not text:
+            return error or "TruncatedOutput", None
+        lines.append(text)
+    return None, "\n".join(lines)
+
+
+def infer(images, notify, allow_split=True):
     import torch
 
     limits = [2_100_000, 1_003_520]
@@ -104,9 +131,8 @@ def infer(images, notify):
             for image, text in zip(images, results, strict=True):
                 if text is not None:
                     yield None, text
-                elif len(images) > 1:
-                    notify()
-                    yield from infer([image], notify)
+                elif allow_split:
+                    yield recover_page(image, notify)
                 else:
                     yield "TruncatedOutput", None
             return
@@ -116,7 +142,7 @@ def infer(images, notify):
             mid = len(images) // 2
             for part in (images[:mid], images[mid:]):
                 notify()
-                yield from infer(part, notify)
+                yield from infer(part, notify, allow_split)
             return
         if limit != limits[-1]:
             notify()

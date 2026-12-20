@@ -146,7 +146,7 @@ func (w *ocrWorker) next(path string) (string, error) {
 			return "", fmt.Errorf("OCR: %s", result.Error)
 		}
 		if result.Retry {
-			fmt.Fprintln(os.Stderr, "WARN: OCR retry with smaller batch or reduced resolution")
+			fmt.Fprintln(os.Stderr, "WARN: OCR retry with page split, smaller batch or reduced resolution")
 			continue
 		}
 		if result.Done {

@@ -172,3 +172,44 @@ func TestOCRWindow(t *testing.T) {
 	}
 	check(1)
 }
+
+func TestDeferredRetries(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(schema); err != nil {
+		t.Fatal(err)
+	}
+	old := []*record{
+		{id: 1, state: "failed", digest: "failed"},
+		{id: 2, state: "active", digest: "fallback"},
+		{id: 3, state: "failed", digest: "old"},
+		{id: 4, state: "active", digest: "saved"},
+	}
+	now := []*record{
+		{id: 1, path: "a.jpg", digest: "failed"},
+		{id: 2, path: "b.pdf", digest: "fallback"},
+		{id: 3, path: "c.pdf", digest: "edited"},
+		{id: 4, path: "d.pdf", digest: "saved"},
+		{path: "e.pdf", digest: "new"},
+	}
+	if _, err = tx.Exec("INSERT INTO cache VALUES (?,?)", ocrKey(now[3], 3), "ok"); err != nil {
+		t.Fatal(err)
+	}
+	start, err := deferRetries(tx, old, now, true)
+	if err != nil || start != 3 {
+		t.Fatalf("start=%d err=%v", start, err)
+	}
+	for i, want := range []int64{3, 4, 0, 1, 2} {
+		if now[i].id != want {
+			t.Fatalf("position %d got %d want %d", i, now[i].id, want)
+		}
+	}
+}

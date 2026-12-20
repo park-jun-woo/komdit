@@ -60,7 +60,7 @@ class DocumentTest(unittest.TestCase):
         def recognize(group, limit):
             if len(group) > 2:
                 raise torch.cuda.OutOfMemoryError()
-            return [None if item == 2 and len(group) > 1 else str(item) for item in group]
+            return [str(item) for item in group]
 
         with patch.object(paddle, "recognize", side_effect=recognize):
             results = list(paddle.infer([1, 2, 3, 4], lambda: None))
@@ -76,3 +76,20 @@ class DocumentTest(unittest.TestCase):
             ids = tokens[:, :end]
             scores = torch.zeros((2, 32))
             self.assertTrue(torch.equal(fast(ids, scores.clone()), original(ids, scores.clone())))
+
+    def test_truncation_recovery(self):
+        page = Image.new("RGB", (100, 200), "white")
+        for x in range(100):
+            page.putpixel((x, 100), (0, 0, 0))
+        top, bottom = paddle.split_page(page)
+        self.assertNotEqual(top.height, 100)
+        self.assertEqual(top.height + bottom.height, page.height)
+        for parts, expected in [
+            (["top", "bottom"], (None, "top\nbottom")),
+            (["top", None], ("TruncatedOutput", None)),
+            (["", "bottom"], ("TruncatedOutput", None)),
+        ]:
+            with patch.object(paddle, "recognize", side_effect=[[None, "other"], parts]) as run:
+                out = list(paddle.infer([page, page], lambda: None))
+                self.assertEqual(out, [expected, (None, "other")])
+                self.assertEqual(run.call_count, 2)
