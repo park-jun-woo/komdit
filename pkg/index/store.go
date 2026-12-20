@@ -7,8 +7,6 @@ import (
 	"fmt"
 	_ "modernc.org/sqlite"
 	"os"
-	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -38,48 +36,26 @@ func watch(c any) error {
 	}
 }
 
-func run(op string) error { return execute(op, ".") }
-
-func initialize(root string) error {
-	if root == "" {
-		return errors.New("source is empty")
+func run(op string) error {
+	if op == "init" {
+		return initialize(".")
 	}
-	if root != "." {
-		abs, e := filepath.Abs(root)
-		if e != nil {
-			return e
-		}
-		src, e := filepath.EvalSymlinks(abs)
-		if e != nil {
-			return e
-		}
-		info, e := os.Stat(src)
-		if e != nil {
-			return e
-		}
-		if !info.IsDir() {
-			return errors.New("source must be a directory")
-		}
-		wd, e := os.Getwd()
-		if e != nil {
-			return e
-		}
-		wd, e = filepath.EvalSymlinks(wd)
-		if e != nil {
-			return e
-		}
-		if rel, err := filepath.Rel(src, wd); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			if rel != "." {
-				return errors.New("workspace must not be inside source")
-			}
-			src = "."
-		}
-		root = src
-	}
-	return execute("init", root)
+	return execute(op)
 }
 
-func execute(op, root string) error {
+func initialize(inputs ...string) error {
+	var roots []string
+	for _, input := range inputs {
+		root, err := validateSource(input, roots)
+		if err != nil {
+			return err
+		}
+		roots = append(roots, root)
+	}
+	return execute("init", roots...)
+}
+
+func execute(op string, roots ...string) error {
 	if op == "init" {
 		if _, e := os.Lstat("docs"); !os.IsNotExist(e) {
 			return errors.New("docs already exists; refusing to overwrite")
@@ -114,10 +90,18 @@ func execute(op, root string) error {
 		if _, e = tx.Exec(schema); e != nil {
 			return e
 		}
-		if _, e = tx.Exec("INSERT INTO source VALUES (?)", root); e != nil {
-			return e
+		for _, root := range roots {
+			if _, e = tx.Exec("INSERT INTO source VALUES (?)", root); e != nil {
+				return e
+			}
 		}
 		return tx.Commit()
+	}
+	if op == "list" {
+		return manageSources(db, op, "")
+	}
+	if op == "add" || op == "remove" {
+		return manageSources(db, op, roots[0])
 	}
 	if op == "status" {
 		rows, err := db.Query("SELECT state,count(*) FROM files GROUP BY state")
@@ -154,7 +138,7 @@ func execute(op, root string) error {
 		return err
 	}
 	defer tx.Rollback()
-	failures, err := syncFiles(tx, convert)
+	failures, partial, err := syncAvailable(tx, convert)
 	if err != nil {
 		return err
 	}
@@ -162,7 +146,7 @@ func execute(op, root string) error {
 		return err
 	}
 	if failures > 0 {
-		return errors.New("conversion failed; see komdit status")
+		return errors.Join(partial, errors.New("conversion failed; see komdit status"))
 	}
-	return nil
+	return partial
 }

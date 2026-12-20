@@ -252,7 +252,7 @@ func run() int {
 			flags: []input{
 				{
 					name: "source", kind: "string",
-					required: false, many: false, hidden: false,
+					required: false, many: true, hidden: false,
 					minimum: 0, maximum: 0,
 					choices: []string{},
 
@@ -262,6 +262,79 @@ func run() int {
 				},
 			},
 			flow: flowInit.Init, tx: false,
+			exits: []exitCode{},
+		},
+		{
+			path: "komdit source",
+
+			cmd: &cobra.Command{
+				Use:     "source",
+				Short:   "원본 폴더를 관리한다.",
+				Long:    "",
+				Hidden:  false,
+				Aliases: []string(nil),
+			},
+			args:  []input{},
+			flags: []input{},
+			exits: []exitCode{},
+		},
+		{
+			path: "komdit source add",
+
+			cmd: &cobra.Command{
+				Use:     "add",
+				Short:   "원본 폴더를 추가한다.",
+				Long:    "",
+				Hidden:  false,
+				Aliases: []string(nil),
+			},
+			args: []input{
+				{
+					name: "source", kind: "string",
+					required: true, many: false, hidden: false,
+					minimum: 0, maximum: 0,
+					choices:     []string{},
+					passthrough: false},
+			},
+			flags: []input{},
+			flow:  flowInit.SourceAdd, tx: false,
+			exits: []exitCode{},
+		},
+		{
+			path: "komdit source list",
+
+			cmd: &cobra.Command{
+				Use:     "list",
+				Short:   "현재 관리 중인 폴더를 표시한다.",
+				Long:    "",
+				Hidden:  false,
+				Aliases: []string(nil),
+			},
+			args:  []input{},
+			flags: []input{},
+			flow:  flowInit.SourceList, tx: false,
+			exits: []exitCode{},
+		},
+		{
+			path: "komdit source remove",
+
+			cmd: &cobra.Command{
+				Use:     "remove",
+				Short:   "원본 폴더 추적을 중단하고 사본을 보관한다.",
+				Long:    "",
+				Hidden:  false,
+				Aliases: []string(nil),
+			},
+			args: []input{
+				{
+					name: "source", kind: "string",
+					required: true, many: false, hidden: false,
+					minimum: 0, maximum: 0,
+					choices:     []string{},
+					passthrough: false},
+			},
+			flags: []input{},
+			flow:  flowInit.SourceRemove, tx: false,
 			exits: []exitCode{},
 		},
 		{

@@ -19,3 +19,15 @@ features:
         path: "komdit status"
         desc: 최근 동기화 상태를 표시한다.
         public: true
+      - op: SourceAdd
+        path: "komdit source add"
+        desc: 원본 폴더를 추가한다.
+        public: true
+      - op: SourceRemove
+        path: "komdit source remove"
+        desc: 원본 폴더 추적을 중단하고 사본을 보관한다.
+        public: true
+      - op: SourceList
+        path: "komdit source list"
+        desc: 현재 관리 중인 폴더를 표시한다.
+        public: true

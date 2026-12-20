@@ -10,21 +10,33 @@ import (
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
-	// Older workspaces always indexed their working directory.
-	root := "."
-	var configured int
-	if err := tx.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='source'").Scan(&configured); err != nil {
-		return 0, err
-	}
-	if configured != 0 {
-		if err := tx.QueryRow("SELECT root FROM source").Scan(&root); err != nil {
-			return 0, err
-		}
-	}
-	now, e := scan(root)
+	n, partial, err := syncAvailable(tx, fn)
+	return n, errors.Join(partial, err)
+}
+
+// Commit healthy roots even when another drive is unavailable.
+func syncAvailable(tx *sql.Tx, fn convertFunc) (int, error, error) {
+	roots, e := readSources(tx)
 	if e != nil {
-		return 0, e
+		return 0, nil, e
 	}
+	var now []*record
+	var offline []string
+	var partial error
+	for _, root := range roots {
+		batch, err := scan(root)
+		if err != nil {
+			offline = append(offline, root)
+			partial = errors.Join(partial, fmt.Errorf("source %q skipped: %w", root, err))
+			continue
+		}
+		now = append(now, batch...)
+	}
+	n, e := applyScan(tx, fn, now, offline)
+	return n, partial, e
+}
+
+func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string) (int, error) {
 	rows, e := tx.Query("SELECT id,path,identity,digest FROM files WHERE state!='deleted'")
 	if e != nil {
 		return 0, e
@@ -35,7 +47,9 @@ func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
 		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest); e != nil {
 			return 0, e
 		}
-		old = append(old, r)
+		if !belongsToAny(offline, r.path) {
+			old = append(old, r)
+		}
 	}
 	if e = rows.Err(); e != nil {
 		return 0, e
