@@ -22,8 +22,24 @@ type ocrWorker struct {
 	output *json.Decoder
 }
 
+func minOCRLines() (int, error) {
+	raw := strings.TrimSpace(os.Getenv("KOMDIT_OCR_MIN_LINES"))
+	if raw == "" {
+		return 3, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("KOMDIT_OCR_MIN_LINES must be a non-negative integer")
+	}
+	return n, nil
+}
+
 func (w *ocrWorker) start() error {
-	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript)
+	lines, err := minOCRLines()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines))
 	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1", "TRANSFORMERS_OFFLINE=1")
 	in, err := cmd.StdinPipe()
 	if err != nil {

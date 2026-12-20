@@ -55,7 +55,12 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 		return 0, e
 	}
 	used := match(old, now)
-	ready := os.Getenv("KOMDIT_PADDLE_MODEL") != "" && paddleReady()
+	enabled := os.Getenv("KOMDIT_PADDLE_MODEL") != ""
+	lines, err := minOCRLines()
+	if enabled && err != nil {
+		return 0, err
+	}
+	ready := enabled && paddleReady()
 	checkedDetector, imagesReady := false, false
 	deleted, failed, converted := 0, 0, 0
 	for _, r := range old {
@@ -82,12 +87,12 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 			available := ready
 			if ready && converter(r.path) == paddle && !strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 				if !checkedDetector {
-					imagesReady = detectorReady()
+					imagesReady = lines == 0 || detectorReady()
 					checkedDetector = true
 				}
 				available = imagesReady
 			}
-			body, fresh, e = loadBody(tx, r, fn, available)
+			body, fresh, e = loadBody(tx, r, fn, available, lines)
 			if e != nil {
 				return 0, e
 			}
@@ -163,7 +168,7 @@ func publish(r *record, body string) error {
 
 type convertFunc func(string, string) (string, error)
 
-func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool) (string, bool, error) {
+func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (string, bool, error) {
 	primary := converter(r.path)
 	engines := []string{primary}
 	if primary == paddle && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
@@ -181,7 +186,11 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool) (string, bool, 
 			cacheKey = engine + ":" + key
 			if engine == paddle {
 				if len(engines) == 1 {
-					cacheKey = "scan1:" + cacheKey
+					if lines == 3 {
+						cacheKey = "scan1:" + cacheKey
+					} else {
+						cacheKey = fmt.Sprintf("scan1:min%d:%s", lines, cacheKey)
+					}
 				} else {
 					cacheKey = "kv1:" + cacheKey
 				}

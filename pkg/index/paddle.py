@@ -12,6 +12,9 @@ import pypdfium2 as pdf
 from markitdown import MarkItDown
 
 
+MIN_LINES = 3
+
+
 @cache
 def load_model():
     from transformers import AutoProcessor, AutoModelForImageTextToText
@@ -112,7 +115,7 @@ def document_layout(boxes, pixels):
         if y >= bottom:
             rows += 1
             bottom = y + h
-    return rows >= 3
+    return rows >= MIN_LINES
 
 
 def is_document(image):
@@ -158,7 +161,7 @@ def pages(path):
             bg = Image.new("RGB", image.size, "white")
             bg.paste(image, mask=image.getchannel("A"))
             blank = all(a == b for a, b in bg.getextrema())
-            yield f"## {number} (PaddleOCR-VL-1.5)", read_image(bg) if not blank and is_document(bg) else ""
+            yield f"## {number} (PaddleOCR-VL-1.5)", read_image(bg) if not blank and (MIN_LINES == 0 or is_document(bg)) else ""
 
 
 def serve():
@@ -180,4 +183,5 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["detector"]:
         detector()
     else:
+        MIN_LINES = int(sys.argv[1])
         serve()
