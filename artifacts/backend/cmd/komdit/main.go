@@ -244,7 +244,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "init",
 				Short:   "검색 색인을 초기화한다.",
-				Long:    "",
+				Long:    "현재 폴더에 docs와 .komdit을 한 번만 만듭니다.\n--source를 생략하면 현재 폴더가 원본입니다. 다른 폴더도 여러 번 지정할 수 있습니다.\n\n  komdit init --source 'D:\\계약' --source 'H:\\내 드라이브\\공고'\n  komdit sync\n\n이미 초기화했다면 komdit source add로 원본을 추가하세요.",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -270,7 +270,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "source",
 				Short:   "원본 폴더를 관리한다.",
-				Long:    "",
+				Long:    "초기화한 작업 폴더에서 원본을 관리합니다.\n  komdit source list\n  komdit source add 'D:\\계약'\n  komdit sync\n  komdit source remove 'D:\\계약'\n\n추적을 중단하면 기존 사본은 .komdit/inactive에 보관하며 원본은 유지합니다.",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -284,7 +284,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "add",
 				Short:   "원본 폴더를 추가한다.",
-				Long:    "",
+				Long:    "원본 폴더 하나를 등록합니다. 등록 후 동기화해야 사본이 생성됩니다.\n  komdit source add 'D:\\계약'\n  komdit sync",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -306,7 +306,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "list",
 				Short:   "현재 관리 중인 폴더를 표시한다.",
-				Long:    "",
+				Long:    "현재 색인에 등록된 원본 폴더 경로를 나열합니다.\n  komdit source list",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -321,7 +321,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "remove",
 				Short:   "원본 폴더 추적을 중단하고 사본을 보관한다.",
-				Long:    "",
+				Long:    "등록된 폴더의 추적을 중단합니다. 원본은 유지하고 사본은 .komdit/inactive로 옮깁니다.\n  komdit source list\n  komdit source remove 'D:\\계약'",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -343,7 +343,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "status",
 				Short:   "최근 동기화 상태를 표시한다.",
-				Long:    "",
+				Long:    "저장된 파일의 상태별 건수와 실패한 원본 경로 및 사유를 표시합니다.\n  active   검색용 사본이 있음\n  empty    OCR 선별에서 제외되었거나 읽은 내용이 없음\n  failed   변환 실패. 원인을 해결하고 komdit sync를 다시 실행하세요.\n  deleted  원본이 사라졌거나 추적이 종료됨\n등록된 원본 폴더는 komdit source list로 확인합니다.",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -358,7 +358,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "sync",
 				Short:   "문서 변경 사항을 반영한다.",
-				Long:    "",
+				Long:    "원본 해시를 확인하고 docs의 검색용 사본을 갱신합니다.\n중단 후 같은 작업 폴더와 설정에서 komdit sync를 다시 실행하세요.\n저장한 변환 결과는 재사용하고 미완료 파일과 실패한 파일은 다시 시도합니다.\n\n선택 사항 · 로컬 OCR (PowerShell)\n  $env:KOMDIT_PADDLE_MODEL = 'C:\\Models\\PaddleOCR-VL-1.5'\n  $env:KOMDIT_OCR_MIN_LINES = '3'\n  komdit sync\n  komdit status\n\nOCR은 기본으로 꺼져 있습니다. 모델 경로를 지정하면 모든 원본 폴더에 적용됩니다.\n스캔 PDF는 텍스트가 없는 쪽만 OCR합니다. 독립 이미지는 기본 3줄부터\n문서 형태를 검사합니다. 4는 3줄까지 제외하며 0은 이미지 선별을 끕니다.\nGPU와 Python 환경, 이미지 검출기 설치는 README를 참고하세요.\nWARN이 표시되면 OCR 생략 여부를 확인하세요. 실패 목록은 komdit status로 봅니다.",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -373,7 +373,7 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "watch",
 				Short:   "문서 변경을 주기적으로 반영한다.",
-				Long:    "",
+				Long:    "지금 동기화하고 매번 완료 후 30초 기다렸다가 다시 검사합니다.\nCtrl+C로 종료합니다. 설정을 바꾸면 같은 작업 폴더에서 다시 시작하세요.\nOCR 설정과 중단 복구는 komdit help sync를 참고하세요.",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
@@ -386,10 +386,10 @@ func run() int {
 	root := commands[0].cmd
 	root.Version = "0.1.0"
 	if root.Short == "" {
-		root.Short = ""
+		root.Short = "문서 폴더를 검색용 Markdown으로 동기화합니다."
 	}
 	if root.Long == "" {
-		root.Long = ""
+		root.Long = "원본은 그대로 두고 검색용 Markdown을 작업 폴더의 docs에 모읍니다.\n동기화 기록과 본문 캐시는 .komdit에 저장됩니다.\n\n처음 사용하기 (PowerShell, 빈 작업 폴더에서)\n  komdit init --source 'D:\\회사 자료'\n  komdit sync\n  komdit status\n\n기존 색인은 같은 작업 폴더에서 komdit sync로 이어서 처리합니다.\n여러 폴더 관리  komdit help source\n로컬 OCR 설정  komdit help sync\n설치와 검색 예시  https://github.com/park-jun-woo/komdit#readme"
 	}
 	root.SilenceErrors, root.SilenceUsage = true, true
 	root.CompletionOptions.DisableDefaultCmd = true

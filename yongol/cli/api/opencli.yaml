@@ -1,33 +1,104 @@
 opencliVersion: 1.0.0-alpha.16
-info: {title: "komdit", version: "0.1.0", binary: "komdit"}
+info:
+  title: komdit
+  version: "0.1.0"
+  binary: komdit
+  summary: 문서 폴더를 검색용 Markdown으로 동기화합니다.
+  description: |-
+    원본은 그대로 두고 검색용 Markdown을 작업 폴더의 docs에 모읍니다.
+    동기화 기록과 본문 캐시는 .komdit에 저장됩니다.
+
+    처음 사용하기 (PowerShell, 빈 작업 폴더에서)
+      komdit init --source 'D:\회사 자료'
+      komdit sync
+      komdit status
+
+    기존 색인은 같은 작업 폴더에서 komdit sync로 이어서 처리합니다.
+    여러 폴더 관리  komdit help source
+    로컬 OCR 설정  komdit help sync
+    설치와 검색 예시  https://github.com/park-jun-woo/komdit#readme
 commands:
   "komdit init":
     kind: action
     summary: 검색 색인을 초기화한다.
+    description: |-
+      현재 폴더에 docs와 .komdit을 한 번만 만듭니다.
+      --source를 생략하면 현재 폴더가 원본입니다. 다른 폴더도 여러 번 지정할 수 있습니다.
+
+        komdit init --source 'D:\계약' --source 'H:\내 드라이브\공고'
+        komdit sync
+
+      이미 초기화했다면 komdit source add로 원본을 추가하세요.
     flags:
       - {name: source, type: string, variadic: true, default: ".", summary: 원본 문서 폴더}
   "komdit sync":
     kind: action
     summary: 문서 변경 사항을 반영한다.
+    description: |-
+      원본 해시를 확인하고 docs의 검색용 사본을 갱신합니다.
+      중단 후 같은 작업 폴더와 설정에서 komdit sync를 다시 실행하세요.
+      저장한 변환 결과는 재사용하고 미완료 파일과 실패한 파일은 다시 시도합니다.
+
+      선택 사항 · 로컬 OCR (PowerShell)
+        $env:KOMDIT_PADDLE_MODEL = 'C:\Models\PaddleOCR-VL-1.5'
+        $env:KOMDIT_OCR_MIN_LINES = '3'
+        komdit sync
+        komdit status
+
+      OCR은 기본으로 꺼져 있습니다. 모델 경로를 지정하면 모든 원본 폴더에 적용됩니다.
+      스캔 PDF는 텍스트가 없는 쪽만 OCR합니다. 독립 이미지는 기본 3줄부터
+      문서 형태를 검사합니다. 4는 3줄까지 제외하며 0은 이미지 선별을 끕니다.
+      GPU와 Python 환경, 이미지 검출기 설치는 README를 참고하세요.
+      WARN이 표시되면 OCR 생략 여부를 확인하세요. 실패 목록은 komdit status로 봅니다.
   "komdit watch":
     kind: action
     summary: 문서 변경을 주기적으로 반영한다.
+    description: |-
+      지금 동기화하고 매번 완료 후 30초 기다렸다가 다시 검사합니다.
+      Ctrl+C로 종료합니다. 설정을 바꾸면 같은 작업 폴더에서 다시 시작하세요.
+      OCR 설정과 중단 복구는 komdit help sync를 참고하세요.
   "komdit status":
     kind: action
     summary: 최근 동기화 상태를 표시한다.
+    description: |-
+      저장된 파일의 상태별 건수와 실패한 원본 경로 및 사유를 표시합니다.
+        active   검색용 사본이 있음
+        empty    OCR 선별에서 제외되었거나 읽은 내용이 없음
+        failed   변환 실패. 원인을 해결하고 komdit sync를 다시 실행하세요.
+        deleted  원본이 사라졌거나 추적이 종료됨
+      등록된 원본 폴더는 komdit source list로 확인합니다.
   komdit source:
     kind: group
     summary: 원본 폴더를 관리한다.
+    description: |-
+      초기화한 작업 폴더에서 원본을 관리합니다.
+        komdit source list
+        komdit source add 'D:\계약'
+        komdit sync
+        komdit source remove 'D:\계약'
+
+      추적을 중단하면 기존 사본은 .komdit/inactive에 보관하며 원본은 유지합니다.
   komdit source add:
     kind: action
     summary: 원본 폴더를 추가한다.
+    description: |-
+      원본 폴더 하나를 등록합니다. 등록 후 동기화해야 사본이 생성됩니다.
+        komdit source add 'D:\계약'
+        komdit sync
     args:
       - {name: source, type: string, required: true}
   komdit source remove:
     kind: action
     summary: 원본 폴더 추적을 중단하고 사본을 보관한다.
+    description: |-
+      등록된 폴더의 추적을 중단합니다. 원본은 유지하고 사본은 .komdit/inactive로 옮깁니다.
+        komdit source list
+        komdit source remove 'D:\계약'
     args:
       - {name: source, type: string, required: true}
   komdit source list:
     kind: action
     summary: 현재 관리 중인 폴더를 표시한다.
+    description: |-
+      현재 색인에 등록된 원본 폴더 경로를 나열합니다.
+        komdit source list

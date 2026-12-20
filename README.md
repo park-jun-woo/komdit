@@ -18,6 +18,19 @@
 
 Komdit이 맡는 일은 **변환과 변경 추적**입니다. 검색은 PowerShell이나 [ripgrep](https://github.com/BurntSushi/ripgrep)으로 할 수 있습니다. Claude Desktop이나 코덱스에 폴더를 열어 질문해도 됩니다. 사본을 만드는 데 LLM이나 API 키는 필요하지 않습니다.
 
+## 명령을 처음 쓰거나 업데이트했다면
+
+| 하려는 일 | 사용할 명령 |
+|---|---|
+| 현재 버전의 사용법 보기 | `komdit --help`, `komdit help sync`, `komdit help source` |
+| 원본은 그대로 두고 별도 폴더에서 시작 | 빈 작업 폴더에서 `komdit init --source 'D:\자료'` 후 `komdit sync` |
+| 기존 색인 이어서 처리 | 기존 `.komdit` 폴더가 있는 작업 위치에서 이전 설정으로 `komdit sync` |
+| 원본 추가·제외 | `komdit source list`로 확인 후 `komdit source add 'D:\계약'` 또는 `komdit source remove 'D:\계약'` |
+| 문서 변경 감시 | `komdit watch` 실행, 종료는 Ctrl+C |
+| 누락 원인 확인 | `komdit status`와 동기화 중 표시된 `WARN` 확인 |
+
+기존 사용자는 실행 중인 `watch`를 종료한 뒤 실행 파일을 교체하세요. 새 PowerShell 창에서는 가상환경을 다시 활성화하고 필요한 OCR 환경변수를 설정하세요. 같은 색인에 `init`을 다시 실행할 필요는 없습니다.
+
 ## 문서 1,000개를 검색해 보니
 
 [클로드와 코덱스로 문서 1,000개 검색하기](https://www.parkjunwoo.com/ko/claude-codex-document-search-1000/)에서는 파일명도 본문의 정확한 문구도 알려 주지 않고 위 질문으로 시작했습니다. 두 앱 모두 원본과 마크다운 폴더에서 같은 예비창업패키지 사업계획서 양식을 찾았습니다.
@@ -64,9 +77,28 @@ $env:KOMDIT_PADDLE_MODEL = "C:\Models\PaddleOCR-VL-1.5"
 
 독립 이미지의 문서 선별 기능을 사용하려면 [PP-OCRv5_mobile_det 공식 파일](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/blob/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx)을 위 모델 폴더에 `PP-OCRv5_mobile_det.onnx`로 저장하세요. Komdit은 실행할 때 파일의 SHA-256을 확인합니다. 검출기를 사용할 수 없으면 `WARN`을 출력하고 새 독립 이미지 처리를 건너뜁니다. PDF 처리는 계속합니다.
 
-`KOMDIT_OCR_MIN_LINES`는 독립 이미지에 필요한 최소 글줄 수입니다. 기본값은 3으로, 1~2줄은 건너뛰고 3줄부터 검사 기준을 충족하면 OCR을 실행합니다. 3줄까지 제외하려면 PowerShell에서 `$env:KOMDIT_OCR_MIN_LINES = "4"`로 설정하세요. `"0"`은 문서 선별을 끄고 단색을 제외한 모든 이미지를 읽습니다. 이때는 검출기가 필요 없습니다. 설정별로 이미지 캐시를 구분하며 PDF 처리에는 영향을 주지 않습니다.
+| PowerShell 설정 | 독립 이미지 처리 |
+|---|---|
+| `$env:KOMDIT_OCR_MIN_LINES = "3"` | 기본값. 한두 줄은 제외하고 3줄부터 문서 형태를 검사합니다. |
+| `$env:KOMDIT_OCR_MIN_LINES = "4"` | 3줄까지 제외합니다. |
+| `$env:KOMDIT_OCR_MIN_LINES = "0"` | 선별을 끕니다. 검출기 없이 단색을 제외한 모든 이미지를 OCR합니다. |
 
-이 창에서 아래 동기화를 진행하세요. 이미 실행 중인 watch는 새 설정으로 다시 시작해야 합니다. 설정을 해제하려면 이 환경변수를 비운 뒤 다시 실행하세요.
+0 이상의 정수를 지정하세요. 글줄 수를 바꾸면 해당 설정의 이미지 캐시를 사용합니다. PDF에는 영향을 주지 않습니다.
+
+이미 설정한 색인에 OCR을 적용하려면 환경변수를 설정한 창에서 다음을 실행하세요.
+
+```powershell
+Set-Location 'C:\komdit\업무자료'
+Get-Command python
+Test-Path "$env:KOMDIT_PADDLE_MODEL\model.safetensors"
+Test-Path "$env:KOMDIT_PADDLE_MODEL\PP-OCRv5_mobile_det.onnx"
+komdit sync
+komdit status
+```
+
+첫 번째 파일 확인이 `False`라면 모델 경로를 확인하세요. 두 번째 파일은 이미지 선별을 사용할 때 필요합니다. 이미 실행 중인 `watch`에는 변경한 설정이 적용되지 않으므로 다시 시작하세요.
+
+**OCR 끄기** · `$env:KOMDIT_PADDLE_MODEL = ""`로 설정합니다. 다음 동기화부터 독립 이미지는 관리 대상에서 빠져 기존 이미지 사본이 `.komdit/inactive`로 이동할 수 있습니다. PDF는 일반 변환을 사용합니다.
 
 - PDF는 쪽별로 MarkItDown을 먼저 실행하고 결과가 빈 쪽만 OCR합니다. 쪽 번호만 텍스트인 스캔본은 누락될 수 있습니다.
 - JPG/JPEG/JFIF, PNG, BMP, TIFF, WebP, GIF, AVIF 파일은 CPU에서 먼저 문서 형태를 검사합니다. 밝은 무채색 배경이 40%를 넘고 가로 글줄이 설정값 이상이며 글줄 영역이 전체의 1% 이상일 때만 GPU로 읽습니다. 글자 수 제한은 없습니다. 어두운 문서나 기울어진 사진, 짧은 메모는 누락될 수 있습니다. 기존 독립 이미지 캐시는 새 기준으로 다시 만들며 PDF 캐시는 유지합니다. 지원 여부는 Pillow 코덱에 따릅니다. 사진 속 글자를 놓치거나 없는 글자를 생성할 수 있습니다. 문서 내부에 삽입된 이미지 추출은 지원하지 않습니다.
@@ -97,7 +129,19 @@ komdit status
 active=1 converted=1 failed=0 deleted=0
 ```
 
-`active`는 현재 유효한 사본 수, `converted`는 이번에 새로 변환한 수입니다. `failed`가 0보다 크면 `komdit status`에서 실패한 경로와 사유를 확인합니다.
+### 진행 상황과 실패 확인
+
+`saved=210/3701 converted=98 failed=6`이라면 이번 검사 목록에서 210번째 항목까지 저장했고 새 변환은 98건, 실패는 6건입니다. 다시 실행하면 진행 번호는 처음부터 세며 캐시를 재사용한 파일은 `converted`에 포함되지 않습니다. 해시를 계산하는 동안 진행 메시지가 뜨지 않을 수 있습니다.
+
+| 표시 | 의미와 확인할 사항 |
+|---|---|
+| `active` | `sync` 마지막 요약에는 빈 결과도 포함됩니다. 실제 검색용 사본 수는 `komdit status`의 `active`를 확인하세요. |
+| `empty` | 이미지 선별에서 제외되었거나 OCR 본문이 없습니다. 누락된 사진은 최소 글줄 설정을 낮춰 확인하세요. |
+| `failed` | `komdit status`로 파일 경로와 사유를 확인하고 원인을 해결한 뒤 `komdit sync`를 다시 실행하세요. |
+| `deleted` | 원본이 사라졌거나 추적을 중단한 항목입니다. 기존 사본은 `.komdit/inactive`에서 확인하세요. |
+| `WARN` | 일반 변환으로 대체되거나 OCR을 건너뛸 수 있습니다. 실패가 0건이어도 경고와 사본 내용을 확인하세요. |
+
+`TruncatedOutput`은 OCR이 제한 시간이나 토큰 한도 안에 출력을 끝내지 못했다는 뜻입니다. 해당 쪽을 확인하고 필요하면 원본을 보존한 채 작은 영역으로 나눈 사본으로 다시 시도하세요.
 
 #### 원본과 검색 폴더를 다른 드라이브에 두기
 
@@ -197,6 +241,7 @@ Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
 
 | 형식 | 우선 사용 | 실패 시 |
 |---|---|---|
+| JPG, JPEG, JFIF, PNG, BMP, TIF, TIFF, WebP, GIF, AVIF | 로컬 OCR을 켰을 때만 처리 | 선별 제외 또는 실패 기록 |
 | HWP, HWPX | [unhwp](https://github.com/iyulab/unhwp) | 실패 기록 |
 | DOCX, XLSX, PPTX, PDF, HTML, HTM, CSV | [MarkItDown](https://github.com/microsoft/markitdown) | go-fast |
 | DOC, XLS, PPT, TXT, TSV, EML, MSG, MBOX, ODT, ODS, ODP, RTF | go-fast | 실패 기록 |
