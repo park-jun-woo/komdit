@@ -2,12 +2,10 @@ module komdit
 
 go 1.27.5
 
-replace github.com/toulminhq/toulmin/go => ../../toulminhq/toulmin/go
-
 require (
 	github.com/go-fast-docs/go-fast v0.10.0
 	github.com/go-fast-docs/go-fast-core v0.10.0
-	github.com/toulminhq/toulmin/go v0.0.0
+	github.com/toulminhq/toulmin/go v1.0.0
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.62.0
 )
