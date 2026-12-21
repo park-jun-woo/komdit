@@ -55,7 +55,8 @@ func initialize(inputs ...string) error {
 	return execute("init", roots...)
 }
 
-func execute(op string, roots ...string) error {
+func execute(op string, roots ...string) error { return batchMode{}.execute(op, roots...) }
+func (mode batchMode) execute(op string, roots ...string) error {
 	if op == "init" {
 		if _, e := os.Lstat("docs"); !os.IsNotExist(e) {
 			return errors.New("docs already exists; refusing to overwrite")
@@ -134,13 +135,13 @@ func execute(op string, roots ...string) error {
 		return rows.Err()
 	}
 	if op == "retry" {
-		return runSelected(db, convert, retryOnly)
+		return runSelected(db, convert, mode.retryOnly)
 	}
-	return runSync(db, convert)
+	return runSelected(db, convert, mode.syncAvailable)
 }
 
 func runSync(db *sql.DB, fn convertFunc) error {
-	return runSelected(db, fn, syncAvailable)
+	return runSelected(db, fn, batchMode{}.syncAvailable)
 }
 func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, func() (*sql.Tx, error)) (int, error, error)) error {
 	tx, err := db.Begin()

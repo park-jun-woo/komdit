@@ -51,7 +51,7 @@ func TestRetryOnly(t *testing.T) {
 		calls++
 		return "converted " + path, nil
 	}
-	if runSelected(db, fn, retryOnly) == nil {
+	if runSelected(db, fn, batchMode{}.retryOnly) == nil {
 		t.Fatal("expected skipped files")
 	}
 	if calls != 2 {
@@ -76,7 +76,7 @@ func TestRetryOnly(t *testing.T) {
 	}
 	_, e = db.Exec("UPDATE files SET state='empty',reason='' WHERE state='failed'")
 	must(e)
-	must(runSelected(db, fn, retryOnly))
+	must(runSelected(db, fn, batchMode{}.retryOnly))
 	if calls != 2 {
 		t.Fatal("unexpected retry")
 	}

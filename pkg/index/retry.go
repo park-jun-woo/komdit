@@ -10,7 +10,7 @@ import (
 )
 
 // Preserve existing IDs. A partial selection must never run deletion matching.
-func retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error)) (int, error, error) {
+func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error)) (int, error, error) {
 	roots, err := readSources(tx)
 	if err != nil {
 		return 0, nil, err
@@ -51,7 +51,7 @@ func retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error)) (
 		}
 		now = append(now, r)
 	}
-	n, err := processFiles(tx, fn, now, checkpoint, ready, lines, len(now), 0)
+	n, err := mode.processFiles(tx, fn, now, checkpoint, ready, lines, len(now), 0)
 	return n, partial, err
 }
 

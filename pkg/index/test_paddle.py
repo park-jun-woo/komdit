@@ -37,6 +37,25 @@ class DocumentTest(unittest.TestCase):
             self.assertIsInstance(list(paddle.pages(paddle.Path("photo.jpg")))[0][1], Image.Image)
             check.assert_not_called()
 
+    def test_serial_and_parallel_frames(self):
+        for size, expected in ((1, [1, 1, 1]), (2, [2, 1]), (4, [3])):
+            events = [("f1", 1), ("f2", 2), (None, None), ("f3", 3), (None, None)]
+            with patch.object(paddle, "BATCH_SIZE", size), patch.object(
+                paddle, "events", return_value=iter(events)
+            ), patch.object(paddle, "infer", side_effect=lambda group, _: iter(
+                (None, str(i)) for i in group
+            )) as run:
+                paddle.process([], lambda _: None)
+                self.assertEqual([len(call.args[0]) for call in run.call_args_list], expected)
+
+    @patch.object(paddle, "STRICT_BATCH", True)
+    def test_explicit_parallel_oom(self):
+        import torch
+        with patch.object(paddle, "recognize", side_effect=torch.cuda.OutOfMemoryError()) as run:
+            with self.assertRaises(torch.cuda.OutOfMemoryError):
+                list(paddle.infer([1, 2], lambda: None))
+            run.assert_called_once()
+
     def test_mixed_files(self):
         events = [("p1", 1), ("p2", "plain"), (None, None),
                   ("p3", 2), (None, None), ("p4", 3), (None, None),
@@ -126,6 +145,9 @@ class DocumentTest(unittest.TestCase):
                 self.assertEqual(sum(c.args[0][0].height for c in run.call_args_list[-2:]), 250)
 
     def test_pdf_completed_and_failed_pages(self):
+        mock_converter = patch.object(paddle, "MarkItDown")
+        mock_converter.start()
+        self.addCleanup(mock_converter.stop)
         import tempfile
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:
@@ -136,6 +158,13 @@ class DocumentTest(unittest.TestCase):
                 doc.save(path)
             request = dict(path=str(path), digest=hashlib.sha256(path.read_bytes()).hexdigest(),
                            batch=4, skip=[2])
+            for size in (1, 2, 4):
+                with patch.object(paddle, "page_text", return_value=("OCR", object())), patch.object(
+                    paddle, "infer", side_effect=lambda group, _: iter((None, "test") for _ in group)
+                ) as run:
+                    paddle.pdf_request(dict(request, batch=size), lambda _: None)
+                    self.assertEqual([len(call.args[0]) for call in run.call_args_list],
+                                     {1: [1, 1, 1], 2: [2, 1], 4: [3]}[size])
             sent = []
             with patch.object(paddle, "page_text", side_effect=[
                 ("MarkItDown", "one"), ("OCR", object()), ("", "")

@@ -11,12 +11,12 @@ import (
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
-	n, partial, err := syncAvailable(tx, fn, nil)
+	n, partial, err := batchMode{}.syncAvailable(tx, fn, nil)
 	return n, errors.Join(partial, err)
 }
 
 // Commit healthy roots even when another drive is unavailable.
-func syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error)) (int, error, error) {
+func (mode batchMode) syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error)) (int, error, error) {
 	roots, e := readSources(tx)
 	if e != nil {
 		return 0, nil, e
@@ -33,7 +33,7 @@ func syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func() (*sql.Tx, error
 		}
 		now = append(now, batch...)
 	}
-	n, e := applyScan(tx, fn, now, offline, checkpoint)
+	n, e := mode.applyScan(tx, fn, now, offline, checkpoint)
 	return n, partial, e
 }
 
@@ -70,7 +70,7 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 	return len(first), nil
 }
 
-func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, checkpoint func() (*sql.Tx, error)) (int, error) {
+func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, checkpoint func() (*sql.Tx, error)) (int, error) {
 	rows, e := tx.Query("SELECT id,path,identity,digest,state FROM files WHERE state!='deleted'")
 	if e != nil {
 		return 0, e
@@ -110,13 +110,13 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 			now = append(now, r)
 		}
 	}
-	return processFiles(tx, fn, now, checkpoint, ready, lines, retryAt, deleted)
+	return mode.processFiles(tx, fn, now, checkpoint, ready, lines, retryAt, deleted)
 }
-func processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (*sql.Tx, error), ready bool, lines, retryAt, deleted int) (int, error) {
+func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (*sql.Tx, error), ready bool, lines, retryAt, deleted int) (int, error) {
 	var e error
 	failed, converted := 0, 0
 	checkedDetector, imagesReady := false, false
-	var worker ocrWorker
+	worker := ocrWorker{mode: mode}
 	failedConversions := make(syncFailures)
 	var pdfDB *sql.DB
 	defer func() {
@@ -171,7 +171,8 @@ func processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (
 					if i < retryAt {
 						window = now[i:retryAt]
 					}
-					return worker.request(ocrWindow(tx, failedConversions.window(window, lines), lines))
+					window = window[:min(len(window), mode.size())]
+					return worker.request(mode.ocrWindow(tx, failedConversions.window(window, lines), lines))
 				}
 				return worker.next(path)
 			}
@@ -270,12 +271,12 @@ func ocrKey(r *record, lines int) string {
 
 // Only prefetch contiguous cache misses with the same detector requirements.
 // Results still pass through loadBody's digest check and per-file commit.
-func ocrWindow(tx *sql.Tx, records []*record, lines int) []string {
+func (mode batchMode) ocrWindow(tx *sql.Tx, records []*record, lines int) []string {
 	paths := []string{records[0].path}
 	seen := map[string]bool{ocrKey(records[0], lines): true}
 	pdf := strings.EqualFold(filepath.Ext(paths[0]), ".pdf")
 	for _, r := range records[1:] {
-		if len(paths) >= 4 || r.state == "deleted" || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+		if len(paths) >= mode.size() || r.state == "deleted" || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 			break
 		}
 		key := ocrKey(r, lines)
@@ -329,6 +330,9 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 			continue
 		}
 		body, err = fn(r.path, engine)
+		if errors.Is(err, errParallelOOM) {
+			return "", false, err
+		}
 		err = conversionError(engine, body, err)
 		if err != nil && engine == "go-fast" && strings.EqualFold(filepath.Ext(r.path), ".docx") && blankDOCX(r.path) {
 			body, err = "", nil

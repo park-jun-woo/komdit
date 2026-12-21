@@ -50,7 +50,7 @@ func (failed syncFailures) wrap(r *record, lines int, fn convertFunc) convertFun
 
 // Do not queue an OCR reply that wrap will skip. The worker reads in order.
 func (failed syncFailures) window(records []*record, lines int) []*record {
-	for i := 1; i < len(records) && i < 4; i++ {
+	for i := 1; i < len(records) && i < maxBatch; i++ {
 		if failed[ocrKey(records[i], lines)] != nil {
 			return records[:i]
 		}

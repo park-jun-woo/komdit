@@ -65,7 +65,7 @@ func (w *ocrWorker) pdfWithStart(db *sql.DB, r *record, timeout time.Duration, s
 	if err != nil {
 		return "", err
 	}
-	batch := 4
+	batch := w.mode.size()
 
 	deadline := time.Now().Add(15 * time.Minute)
 	for {
@@ -134,6 +134,9 @@ func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress, batch int, timeout time.
 		result, err := w.read(min(timeout, time.Until(deadline)))
 		if err != nil {
 			return fmt.Errorf("OCR PDF (%d/%d saved): %w", len(p.pages), p.count, err)
+		}
+		if result.Error == "OutOfMemoryError" && w.mode.strict {
+			return fmt.Errorf("--parallel %d: %w; lower N or use --serial", w.mode.size(), errParallelOOM)
 		}
 		if result.Error != "" {
 			return fmt.Errorf("OCR PDF: %s", result.Error)

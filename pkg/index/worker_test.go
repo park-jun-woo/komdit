@@ -157,7 +157,7 @@ func TestOCRWindow(t *testing.T) {
 	}
 	check := func(n int) {
 		t.Helper()
-		if got := len(ocrWindow(tx, records, 3)); got != n {
+		if got := len(batchMode{}.ocrWindow(tx, records, 3)); got != n {
 			t.Fatalf("window: got %d want %d", got, n)
 		}
 	}

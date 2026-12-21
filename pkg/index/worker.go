@@ -17,6 +17,7 @@ import (
 
 // One model per sync, with ordered replies for a bounded window. Only a completed file may enter the cache.
 type ocrWorker struct {
+	mode    batchMode
 	cmd     *exec.Cmd
 	input   io.WriteCloser
 	output  *json.Decoder
@@ -40,7 +41,7 @@ func (w *ocrWorker) start() error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines))
+	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines), strconv.Itoa(w.mode.size()), strconv.FormatBool(w.mode.strict))
 	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1", "TRANSFORMERS_OFFLINE=1")
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -73,7 +74,7 @@ func (w *ocrWorker) stop() {
 		killOCR(w.cmd)
 		<-done
 	}
-	*w = ocrWorker{}
+	*w = ocrWorker{mode: w.mode}
 }
 
 func killOCR(cmd *exec.Cmd) {
@@ -145,6 +146,9 @@ func (w *ocrWorker) next(path string) (string, error) {
 		if err != nil {
 			w.stop()
 			return "", fmt.Errorf("OCR page %w", err)
+		}
+		if result.Error == "OutOfMemoryError" && w.mode.strict {
+			return "", fmt.Errorf("--parallel %d: %w; lower N or use --serial", w.mode.size(), errParallelOOM)
 		}
 		if result.Error != "" {
 			return "", fmt.Errorf("OCR: %s", result.Error)

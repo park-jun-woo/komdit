@@ -14,6 +14,8 @@ from markitdown import MarkItDown
 
 
 MIN_LINES = 3
+BATCH_SIZE = 4
+STRICT_BATCH = False
 
 
 @cache
@@ -157,6 +159,8 @@ def infer(images, notify, remaining=2, limits=None):
         try:
             results = recognize(images, limit)
         except torch.cuda.OutOfMemoryError:
+            if STRICT_BATCH:
+                raise
             results = None
         except Exception as exc:
             if len(images) == 1:
@@ -304,15 +308,15 @@ def process(paths, send):
     while True:
         group = []
         images = []
-        for title, value in islice(stream, 8):
+        for title, value in islice(stream, BATCH_SIZE * 2):
             group.append((title, value))
             if title and not isinstance(value, str):
                 images.append(value)
-                if len(images) == 4:
+                if len(images) == BATCH_SIZE:
                     break
         if not group:
             break
-        replies = infer(images, lambda: send({"retry": True}))
+        replies = infer(images, lambda: send({"retry": True})) if images else None
         for title, value in group:
             if title is None:
                 send({"error": error or value} if error or value else {"done": True})
@@ -377,7 +381,11 @@ def serve():
     for line in sys.stdin:
         request = json.loads(line)
         handler = pdf_request if isinstance(request, dict) else process
-        handler(request, lambda msg: print(json.dumps(msg), file=output, flush=True))
+        try:
+            handler(request, lambda msg: print(json.dumps(msg), file=output, flush=True))
+        except Exception as exc:
+            print(json.dumps({"error": type(exc).__name__}), file=output, flush=True)
+            return
 
 
 if __name__ == "__main__":
@@ -385,4 +393,7 @@ if __name__ == "__main__":
         detector()
     else:
         MIN_LINES = int(sys.argv[1])
+        if len(sys.argv) >= 4:
+            BATCH_SIZE = int(sys.argv[2])
+            STRICT_BATCH = sys.argv[3] == "true"
         serve()
