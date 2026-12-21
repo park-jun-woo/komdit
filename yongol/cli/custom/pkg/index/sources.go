@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,7 +79,10 @@ func validateSource(input string, roots []string) (string, error) {
 		if e != nil {
 			return "", e
 		}
-		if containsPath(p, abs) || containsPath(abs, p) {
+		ctx := tm.NewContext()
+		ctx.Set("nested", containsPath(p, abs))
+		ctx.Set("reverse", containsPath(abs, p))
+		if v, _ := CheckingIndependentRoot(ctx, nil); v <= 0 {
 			return "", fmt.Errorf("source overlaps %q", other)
 		}
 	}

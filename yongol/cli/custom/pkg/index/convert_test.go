@@ -109,3 +109,17 @@ func TestOCRUnavailable(t *testing.T) {
 		}
 	}
 }
+
+func TestImageConverterPolicy(t *testing.T) {
+	for _, tc := range []struct{ ocr, caption, image, pdf string }{
+		{"", "", "", "markitdown"}, {"", "enabled", qwen, "markitdown"}, {"enabled", "", paddle, paddle}, {"enabled", "enabled", paddle, paddle},
+	} {
+		t.Setenv("KOMDIT_OCR_MODEL", tc.ocr)
+		t.Setenv("KOMDIT_IMAGE_MODEL", tc.caption)
+		for path, want := range map[string]string{"doc.PDF": tc.pdf, "photo.JPEG": tc.image, "raw.bin": "", "draft.HWP": "unhwp", "a.doC": "go-fast", "x.csv": "markitdown"} {
+			if got := converter(path); got != want {
+				t.Errorf("%+v: %s got %q, want %q", tc, path, got, want)
+			}
+		}
+	}
+}

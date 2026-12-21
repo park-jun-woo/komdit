@@ -32,6 +32,8 @@ github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL
 github.com/ncruces/go-strftime v1.1.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
+github.com/toulminhq/tangostd/go v0.0.0-20261221133041-d4e3961afee6 h1:1h/a34EFKLOERGkG/LSP60IcP6fwPIG8JjI2VbZ6aS4=
+github.com/toulminhq/tangostd/go v0.0.0-20261221133041-d4e3961afee6/go.mod h1:mjgkMJfbOJ2+m+9edDb3CsLnq73TZJC1KtL5IptC/3k=
 github.com/toulminhq/toulmin/go v1.0.0 h1:bvUT77zSDZjUF7vVIFlSJDt2fjyXEHl/14+G/oVRMKA=
 github.com/toulminhq/toulmin/go v1.0.0/go.mod h1:izx6oZSQP24qybMLx7wJE+pMd41KaXJfvAEu6/iYbTY=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=

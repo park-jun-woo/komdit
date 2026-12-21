@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
 	"os"
 	"os/exec"
 	"time"
@@ -50,17 +51,21 @@ if torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulatio
 	return g, nil
 }
 func selectBatch(serial bool, value any, specified bool, probe func() (gpuStats, error)) (batchMode, error) {
+	ctx := tm.NewContext()
+	ctx.Set("serial", serial)
+	ctx.Set("specified", specified)
+	if v, _ := CheckingBatchConflict(ctx, nil); v > 0 {
+		return batchMode{}, errors.New("--parallel and --serial are mutually exclusive")
+	}
 	if !specified {
 		if serial {
 			return batchMode{requested: 1}, nil
 		}
 		return batchMode{}, nil
 	}
-	if serial {
-		return batchMode{}, errors.New("--parallel and --serial are mutually exclusive")
-	}
 	n, ok := value.(int64)
-	if !ok || n < 1 {
+	ctx.Set("count", n)
+	if v, _ := CheckingInvalidCount(ctx, nil); !ok || v > 0 {
 		return batchMode{}, fmt.Errorf("--parallel %v: expected a positive integer", value)
 	}
 	g, err := probe()
@@ -73,7 +78,8 @@ func selectBatch(serial bool, value any, specified bool, probe func() (gpuStats,
 	budget := min(g.total*72/100, 12*gib, g.free)
 	hardware := max(0, (budget-max(2*gib, g.weights)-gib)/gib)
 	upper := min(hardware, maxBatch)
-	if n > upper {
+	ctx.Set("upper", upper)
+	if v, _ := CheckingExceedsGPU(ctx, nil); v > 0 {
 		return batchMode{}, fmt.Errorf("--parallel %d exceeds maximum %d (hardware estimate %d, implementation max %d, free/total %d/%d MiB, budget %d MiB, model reserve %d MiB, headroom 1 GiB, 1 GiB/image); lower N or use --serial", n, upper, hardware, maxBatch, g.free>>20, g.total>>20, budget>>20, max(2*gib, g.weights)>>20)
 	}
 	return batchMode{requested: int(n), strict: true}, nil

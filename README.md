@@ -320,6 +320,15 @@ Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
 
 Go 1.27.5와 [용골 v1.0.1](https://github.com/park-jun-woo/yongol/tree/v1.0.1)의 `yongl`을 준비합니다. 생성된 백엔드는 `yongl`을 빌드할 때 사용한 로컬 `toulminhq` 모듈 경로를 참조하므로 해당 저장소도 유지합니다.
 
+[색인 정책](yongol/cli/services/index/Policy.md)을 변경했다면 생성된 판정 코드도 갱신하세요. 색인 트랜잭션 안에서 같은 판정을 사용하므로, 테스트 전에 저장소 루트에서 아래 명령을 실행합니다.
+
+```sh
+ulimit -v 8000000
+d=$(mktemp -d)
+timeout 60 tango gen yongol/cli/services/index -t go -o "$d/index" &&
+cp "$d/index/"*.go yongol/cli/custom/pkg/index/
+```
+
 색인 코드와 Python 파일 원본은 `yongol/cli/custom/pkg/index/`에 있습니다. 루트 Go 모듈에서 색인 테스트를 실행할 수 있습니다. `yongl gen`은 `artifacts/` 전체를 다시 만들고 Go 파일만 복사합니다. 매번 생성 직후에 임베드할 Python 파일과 테스트를 복사하고 루트 모듈에 기록한 변환기와 저장소 의존성 버전을 적용합니다. 저장소 루트에서 다음을 실행합니다.
 
 ```sh

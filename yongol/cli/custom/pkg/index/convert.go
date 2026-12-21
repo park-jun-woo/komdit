@@ -6,6 +6,7 @@ import (
 	"fmt"
 	gofast "github.com/go-fast-docs/go-fast"
 	core "github.com/go-fast-docs/go-fast-core"
+	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -82,30 +83,23 @@ except ImportError:
 }
 
 func converter(path string) string {
-	if imageFile(path) {
-		if os.Getenv("KOMDIT_OCR_MODEL") != "" {
-			return paddle
+	ctx := tm.NewContext()
+	ctx.Set("ext", strings.ToLower(filepath.Ext(path)))
+	ctx.Set("image", imageFile(path))
+	ctx.Set("ocr", os.Getenv("KOMDIT_OCR_MODEL") != "")
+	ctx.Set("caption", os.Getenv("KOMDIT_IMAGE_MODEL") != "")
+	for _, route := range []struct {
+		name  string
+		graph *tm.Graph
+	}{
+		{"unhwp", useHWPGraph}, {paddle, useOCRGraph}, {qwen, useCaptionGraph},
+		{"markitdown", plainPDFGraph}, {"markitdown", officeFileGraph}, {"go-fast", legacyFileGraph},
+	} {
+		if v, _, err := route.graph.Evaluate(ctx); err == nil && v > 0 {
+			return route.name
 		}
-		if os.Getenv("KOMDIT_IMAGE_MODEL") != "" {
-			return qwen
-		}
-		return ""
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".hwp", ".hwpx":
-		return "unhwp"
-	case ".pdf":
-		if os.Getenv("KOMDIT_OCR_MODEL") != "" {
-			return paddle
-		}
-		return "markitdown"
-	case ".docx", ".xlsx", ".pptx", ".html", ".htm", ".csv":
-		return "markitdown"
-	case ".doc", ".ppt", ".xls", ".tsv", ".txt", ".eml", ".msg", ".mbox", ".odt", ".ods", ".odp", ".rtf":
-		return "go-fast"
-	default:
-		return ""
-	}
+	return ""
 }
 
 func supported(path string) bool { return converter(path) != "" }
