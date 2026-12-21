@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/go-fast-docs/go-fast v0.10.0
 	github.com/go-fast-docs/go-fast-core v0.10.0
-	github.com/toulminhq/tangostd/go v0.0.0-20261221133041-d4e3961afee6
-	github.com/toulminhq/toulmin/go v1.0.0
+	github.com/tangine/tangstd/go v0.0.0-20261221173745-a0e08a177c4f
+	github.com/tangine/tangine/go v1.0.1-0.20261221173640-b81eca9f2422
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.62.0
 )

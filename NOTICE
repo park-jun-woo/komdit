@@ -542,7 +542,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== github.com/toulminhq/tangostd/go d71c813448035a0955ba0f019969f3c0759a1af5 / LICENSE ===
+=== github.com/tangine/tangstd/go d71c813448035a0955ba0f019969f3c0759a1af5 / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -565,8 +565,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/toulminhq/tangostd/go d71c813448035a0955ba0f019969f3c0759a1af5 / NOTICE ===
-tangostd
+=== github.com/tangine/tangstd/go d71c813448035a0955ba0f019969f3c0759a1af5 / NOTICE ===
+tangstd
 Copyright (c) 2026 park-jun-woo
 
 This product is licensed under the MIT License. See the LICENSE file for the
@@ -577,15 +577,15 @@ This product includes software developed by third parties.
 ================================================================================
 
 --------------------------------------------------------------------------------
-Go (module: github.com/toulminhq/tangostd/go)
+Go (module: github.com/tangine/tangstd/go)
 --------------------------------------------------------------------------------
 The following third-party modules are imported directly by the library code.
 Their transitive dependencies are distributed under their own licenses.
 
-* github.com/toulminhq/toulmin/go  (toulmin engine core)
+* github.com/tangine/tangine/go  (tangine engine core)
     License:     MIT
     Copyright:   Copyright (c) 2026 park-jun-woo
-    URL:         https://github.com/park-jun-woo/toulmin
+    URL:         https://github.com/park-jun-woo/tangine
 
 * github.com/aws/aws-sdk-go-v2  v1.41.5
   github.com/aws/aws-sdk-go-v2/config  v1.32.14
@@ -678,7 +678,7 @@ Apache-2.0 NOTICE files of the modules above, reproduced as required:
     This product includes software developed by
     Paul Querna (http://paul.querna.org/).
 
-=== github.com/toulminhq/tangoweb/go 5638e502fd5aa162dd6df5986088c88a1b7892c9 / LICENSE ===
+=== github.com/tangine/tangweb/go 5638e502fd5aa162dd6df5986088c88a1b7892c9 / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -701,8 +701,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/toulminhq/tangoweb/go 5638e502fd5aa162dd6df5986088c88a1b7892c9 / NOTICE ===
-tangoweb
+=== github.com/tangine/tangweb/go 5638e502fd5aa162dd6df5986088c88a1b7892c9 / NOTICE ===
+tangweb
 Copyright (c) 2026 park-jun-woo
 
 This product is licensed under the MIT License. See the LICENSE file for the
@@ -713,17 +713,17 @@ This product includes software developed by third parties.
 ================================================================================
 
 --------------------------------------------------------------------------------
-Go (module: github.com/toulminhq/tangoweb/go)
+Go (module: github.com/tangine/tangweb/go)
 --------------------------------------------------------------------------------
 The following third-party modules are imported directly by the library code.
 Their transitive dependencies are distributed under their own licenses.
 
-* github.com/toulminhq/toulmin/go  (toulmin engine core)
+* github.com/tangine/tangine/go  (tangine engine core)
     License:     MIT
     Copyright:   Copyright (c) 2026 park-jun-woo
-    URL:         https://github.com/toulminhq/toulmin
+    URL:         https://github.com/tangine/tangine
 
-=== github.com/toulminhq/toulmin/go fd76b9130eff14019c3be1d0f9c53469206ad03e / LICENSE ===
+=== github.com/tangine/tangine/go fd76b9130eff14019c3be1d0f9c53469206ad03e / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -746,8 +746,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/toulminhq/toulmin/go fd76b9130eff14019c3be1d0f9c53469206ad03e / NOTICE ===
-toulmin (Go)
+=== github.com/tangine/tangine/go fd76b9130eff14019c3be1d0f9c53469206ad03e / NOTICE ===
+tangine (Go)
 Copyright (c) 2026 park-jun-woo
 
 This product is licensed under the MIT License. See the LICENSE file for the
@@ -758,7 +758,7 @@ This product includes software developed by third parties.
 ================================================================================
 
 --------------------------------------------------------------------------------
-Go (module: github.com/toulminhq/toulmin/go)
+Go (module: github.com/tangine/tangine/go)
 --------------------------------------------------------------------------------
 The following third-party packages are compiled into / linked with the Go
 binary and library:
@@ -3028,7 +3028,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-.kmdignore matching adapted from toulminhq/tangoast (a162c69), go/source.
+.kmdignore matching adapted from tangine/tangast (a162c69), go/source.
 MIT License
 
 Copyright (c) 2026 Park Jun Woo

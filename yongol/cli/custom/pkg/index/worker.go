@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
+	tm "github.com/tangine/tangine/go/pkg/tangine"
 	"io"
 	"os"
 	"os/exec"

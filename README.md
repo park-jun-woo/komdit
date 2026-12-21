@@ -350,14 +350,14 @@ Filefunc의 `.ffignore` 패턴을 사용하며 대소문자를 구분하지 않�
 
 ## 소스에서 빌드
 
-Go 1.27.5와 [용골 v1.0.1](https://github.com/park-jun-woo/yongol/tree/v1.0.1)의 `yongl`을 준비합니다. 생성된 백엔드는 `yongl`을 빌드할 때 사용한 로컬 `toulminhq` 모듈 경로를 참조하므로 해당 저장소도 유지합니다.
+Go 1.27.5와 [용골 v1.0.1](https://github.com/park-jun-woo/yongol/tree/v1.0.1)의 `yongl`을 준비합니다. 생성된 백엔드는 `yongl`을 빌드할 때 사용한 로컬 `tangine` 모듈 경로를 참조하므로 해당 저장소도 유지합니다.
 
 [색인 정책](yongol/cli/services/index/Policy.md)을 변경했다면 생성된 판정 코드도 갱신하세요. 색인 트랜잭션 안에서 같은 판정을 사용하므로, 테스트 전에 저장소 루트에서 아래 명령을 실행합니다.
 
 ```sh
 ulimit -v 8000000
 d=$(mktemp -d)
-timeout 60 tango gen yongol/cli/services/index -t go -o "$d/index" &&
+timeout 60 tangdown gen yongol/cli/services/index -t go -o "$d/index" &&
 cp "$d/index/"*.go yongol/cli/custom/pkg/index/
 ```
 

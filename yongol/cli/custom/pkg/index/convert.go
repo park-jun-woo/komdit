@@ -8,7 +8,7 @@ import (
 	"fmt"
 	gofast "github.com/go-fast-docs/go-fast"
 	core "github.com/go-fast-docs/go-fast-core"
-	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
+	tm "github.com/tangine/tangine/go/pkg/tangine"
 	"io"
 	"os"
 	"os/exec"
