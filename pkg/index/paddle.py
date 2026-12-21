@@ -23,7 +23,7 @@ def load_model():
     from transformers import AutoProcessor, AutoModelForImageTextToText
     import torch
 
-    folder = Path(os.environ["KOMDIT_PADDLE_MODEL"]).resolve(strict=True)
+    folder = Path(os.environ["KOMDIT_OCR_MODEL"]).resolve(strict=True)
     processor = AutoProcessor.from_pretrained(folder, local_files_only=True)
     total = torch.cuda.get_device_properties(0).total_memory
     torch.cuda.set_per_process_memory_fraction(min(0.72, 12 * 2**30 / total))
@@ -221,7 +221,7 @@ def detector():
     import cv2
     import onnxruntime as ort
 
-    path = Path(os.environ["KOMDIT_PADDLE_MODEL"]) / "PP-OCRv5_mobile_det.onnx"
+    path = Path(os.environ["KOMDIT_OCR_MODEL"]) / "PP-OCRv5_mobile_det.onnx"
     expected = "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d"
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:

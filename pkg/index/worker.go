@@ -42,6 +42,10 @@ func (w *ocrWorker) start() error {
 		return err
 	}
 	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines), strconv.Itoa(w.mode.size()), strconv.FormatBool(w.mode.strict))
+	return w.open(cmd)
+}
+
+func (w *ocrWorker) open(cmd *exec.Cmd) error {
 	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "HF_HUB_OFFLINE=1", "HF_HUB_DISABLE_TELEMETRY=1", "TRANSFORMERS_OFFLINE=1")
 	in, err := cmd.StdinPipe()
 	if err != nil {

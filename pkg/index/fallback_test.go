@@ -11,7 +11,7 @@ import (
 
 func TestFallbackStates(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("KOMDIT_PADDLE_MODEL", "")
+	t.Setenv("KOMDIT_OCR_MODEL", "")
 	check := func(e error) {
 		t.Helper()
 		if e != nil {

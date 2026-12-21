@@ -62,7 +62,25 @@ Get-Command unhwp
 Get-Command markitdown
 ```
 
-### 스캔 PDF와 독립 이미지에는 PaddleOCR-VL-1.5 권장
+### 선택 기능 ① 로컬 이미지 설명
+
+문서 변환에는 두 모델 모두 필요하지 않습니다. OCR과 이미지 설명은 각각 켜거나 함께 쓸 수 있습니다. 모델을 자동으로 내려받지 않습니다. 이전 버전에서 `KOMDIT_PADDLE_MODEL`에 지정했던 경로는 이제 `KOMDIT_OCR_MODEL`에 지정하세요.
+
+글자가 없는 사진도 검색하려면 [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) 로컬 폴더를 준비하세요. CUDA용 PyTorch와 BF16 지원 GPU가 필요합니다.
+
+```powershell
+python -m pip install "transformers==5.5.4" accelerate bitsandbytes pillow
+$env:KOMDIT_IMAGE_MODEL = "C:\Models\Qwen3-VL-8B-Instruct"
+$env:KOMDIT_IMAGE_PARALLEL = "1"
+komdit sync
+```
+
+- 모든 관리 폴더의 독립 이미지 첫 프레임을 최대 1024픽셀로 축소해 한국어로 묘사합니다. PDF·문서 안의 그림은 제외합니다. OCR 줄 수와 관계없이 처리하고, 인식한 글자 아래에 **이미지 설명 (AI 생성)**을 덧붙입니다. 설명은 검색 단서이며 원본으로 확인하세요.
+- `KOMDIT_IMAGE_PARALLEL`은 설명 전용 배치 크기입니다. 기본 1, 범위 1~8이며 OCR의 `--parallel` 및 `--serial`과 독립적입니다. GPU 여유량과 전체의 85% 중 작은 값에서 7GiB를 예약하고 사진당 1GiB로 상한을 추정합니다. 명시한 2 이상이 상한을 넘으면 오류가 납니다. 실제 메모리가 부족하면 값을 낮추세요.
+- 설명 캐시는 원본 SHA-256과 모델 경로로 구분합니다. 모델을 바꿀 때는 새 폴더를 사용하세요. 두 기능을 켜면 설명 모델을 먼저 종료하고 OCR을 시작합니다. 설정한 모델을 불러올 수 없으면 WARN을 확인하세요.
+- 두 권장 모델의 폴더명은 자유입니다. 로컬 safetensors, Transformers의 AutoProcessor 및 AutoModelForImageTextToText, 각 기능의 입력 형식과 채팅 템플릿에 맞아야 합니다. 설명은 NF4 4비트를 사용합니다. 다른 모델의 호환성은 보장하지 않습니다.
+
+### 선택 기능 ② 스캔 PDF와 독립 이미지에는 PaddleOCR-VL-1.5 권장
 
 [한국어 스캔 PDF 실험](https://www.parkjunwoo.com/ko/paddleocr-korean-pdf/)에 사용한 [PaddleOCR-VL-1.5](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.5)를 로컬에서 실행할 수 있습니다. 기본 설치에서는 OCR이 꺼져 있습니다. 활성화하면 모든 관리 폴더에 적용됩니다.
 
@@ -72,10 +90,10 @@ Get-Command markitdown
 
 ```powershell
 python -m pip install "markitdown[pdf]==0.1.10" "transformers==5.5.4" pillow pypdfium2 onnxruntime opencv-python-headless
-$env:KOMDIT_PADDLE_MODEL = "C:\Models\PaddleOCR-VL-1.5"
+$env:KOMDIT_OCR_MODEL = "C:\Models\PaddleOCR-VL-1.5"
 ```
 
-독립 이미지의 문서 선별 기능을 사용하려면 [PP-OCRv5_mobile_det 공식 파일](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/blob/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx)을 위 모델 폴더에 `PP-OCRv5_mobile_det.onnx`로 저장하세요. Komdit은 실행할 때 파일의 SHA-256을 확인합니다. 검출기를 사용할 수 없으면 `WARN`을 출력하고 새 독립 이미지 처리를 건너뜁니다. PDF 처리는 계속합니다.
+독립 이미지의 문서 선별 기능을 사용하려면 [PP-OCRv5_mobile_det 공식 파일](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/blob/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx)을 위 모델 폴더에 `PP-OCRv5_mobile_det.onnx`로 저장하세요. Komdit은 실행할 때 파일의 SHA-256을 확인합니다. 검출기를 사용할 수 없으면 `WARN`을 출력하고 새 독립 이미지 OCR을 건너뜁니다. PDF 처리는 계속합니다.
 
 | PowerShell 설정 | 독립 이미지 처리 |
 |---|---|
@@ -90,19 +108,19 @@ $env:KOMDIT_PADDLE_MODEL = "C:\Models\PaddleOCR-VL-1.5"
 ```powershell
 Set-Location 'C:\komdit\업무자료'
 Get-Command python
-Test-Path "$env:KOMDIT_PADDLE_MODEL\model.safetensors"
-Test-Path "$env:KOMDIT_PADDLE_MODEL\PP-OCRv5_mobile_det.onnx"
+Test-Path "$env:KOMDIT_OCR_MODEL\model.safetensors"
+Test-Path "$env:KOMDIT_OCR_MODEL\PP-OCRv5_mobile_det.onnx"
 komdit sync
 komdit status
 ```
 
 첫 번째 파일 확인이 `False`라면 모델 경로를 확인하세요. 두 번째 파일은 이미지 선별을 사용할 때 필요합니다. 이미 실행 중인 `watch`에는 변경한 설정이 적용되지 않으므로 다시 시작하세요.
 
-**OCR 끄기** · `$env:KOMDIT_PADDLE_MODEL = ""`로 설정합니다. 다음 동기화부터 독립 이미지는 관리 대상에서 빠져 기존 이미지 사본이 `.komdit/inactive`로 이동할 수 있습니다. PDF는 일반 변환을 사용합니다.
+**OCR 끄기** · `$env:KOMDIT_OCR_MODEL = ""`로 설정합니다. 이미지 설명도 끄면 다음 동기화부터 독립 이미지는 관리 대상에서 빠져 기존 이미지 사본이 `.komdit/inactive`로 이동할 수 있습니다. PDF는 일반 변환을 사용합니다.
 
 - PDF는 쪽별로 MarkItDown을 먼저 실행하고 결과가 빈 쪽만 OCR합니다. 쪽 번호만 텍스트인 스캔본은 누락될 수 있습니다.
 - JPG/JPEG/JFIF, PNG, BMP, TIFF, WebP, GIF, AVIF 파일은 CPU에서 먼저 문서 형태를 검사합니다. 밝은 무채색 배경이 40%를 넘고 가로 글줄이 설정값 이상이며 글줄 영역이 전체의 1% 이상일 때만 GPU로 읽습니다. 글자 수 제한은 없습니다. 어두운 문서나 기울어진 사진, 짧은 메모는 누락될 수 있습니다. 기존 독립 이미지 캐시는 새 기준으로 다시 만들며 PDF 캐시는 유지합니다. 지원 여부는 Pillow 코덱에 따릅니다. 사진 속 글자를 놓치거나 없는 글자를 생성할 수 있습니다. 문서 내부에 삽입된 이미지 추출은 지원하지 않습니다.
-- OCR 설정 시 Python, CUDA, BF16, 필수 모듈이나 모델 파일을 사용할 수 없으면 동기화 시작 시 `WARN`을 표준 오류로 출력합니다. 기존 OCR 캐시는 재사용하고, 새 이미지는 건너뛰며 PDF는 일반 변환을 시도합니다. CPU나 클라우드 OCR로 자동 전환하지 않습니다.
+- OCR 설정 시 Python, CUDA, BF16, 필수 모듈이나 모델 파일을 사용할 수 없으면 동기화 시작 시 `WARN`을 표준 오류로 출력합니다. 기존 OCR 캐시는 재사용하고, 새 이미지의 OCR은 건너뛰며 PDF는 일반 변환을 시도합니다. CPU나 클라우드 OCR로 자동 전환하지 않습니다.
 - 기본 자동 모드에서 모델 하나로 최대 4쪽을 묶어 처리합니다. PDF는 한 파일 안에서, 독립 이미지는 연속된 파일끼리 묶습니다. PyTorch 할당 한도는 GPU 메모리의 72%와 12GiB 중 작은 값입니다. 드라이버와 다른 프로세스의 메모리는 별도입니다. 메모리가 부족하면 묶음을 절반씩 나누고 한 장도 처리하기 어려울 때만 해상도를 낮춥니다. Windows에서는 최대 210만 픽셀로 시작합니다.
 - PDF와 이미지 OCR에는 파일 처리 시간과 워커 응답 대기 시간 제한이 없습니다. 워커가 멈추면 Ctrl+C로 중단하고 종료를 확인한 뒤 다시 실행하세요.
 - 성공한 PDF 쪽은 빈 쪽까지 `.komdit/pdf-pages.db`에 평문으로 저장합니다. 작업 중단 또는 오류 후 같은 색인에서 `komdit sync`를 다시 실행하면 원본 해시와 OCR 캐시 키가 같은 경우 실패한 쪽과 미처리 쪽만 읽습니다. 전체가 성공해야 쪽 순서대로 합쳐 OCR 캐시에 넣고, 파일 체크포인트 이후 쪽별 기록을 정리합니다. 실패한 원본을 이동하거나 삭제하면 이전 쪽 기록이 남을 수 있으니 색인 폴더도 원본처럼 보호하세요. PDF의 경우 일반 변환으로 대체될 수 있으니 경고를 확인하세요.

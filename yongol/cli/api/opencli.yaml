@@ -64,8 +64,19 @@ commands:
       실행 중 변경할 수 없습니다. Ctrl+C 후 종료를 확인하고 같은 작업 폴더에서
       원하는 옵션으로 다시 실행하세요. 저장된 결과는 재사용하며 watch는 기본 자동입니다.
 
+      선택 사항 · 로컬 이미지 설명 (PowerShell)
+        $env:KOMDIT_IMAGE_MODEL = 'C:\Models\Qwen3-VL-8B-Instruct'
+        $env:KOMDIT_IMAGE_PARALLEL = '1'
+        komdit sync
+
+      글자가 없는 독립 이미지도 설명합니다. 설명 배치는 기본 1, 범위 1~8이며
+      GPU 여유량 제한이 있습니다. OCR 병렬 옵션과 독립적입니다.
+      이미지 설명과 OCR은 모두 선택 기능이며 모델을 자동 다운로드하지 않습니다.
+      Qwen3-VL-8B-Instruct와 PaddleOCR-VL-1.5를 각각 권장합니다.
+      다른 모델의 호환성은 보장하지 않습니다. 기존 OCR 경로는 KOMDIT_OCR_MODEL에 지정하세요.
+
       선택 사항 · 로컬 OCR (PowerShell)
-        $env:KOMDIT_PADDLE_MODEL = 'C:\Models\PaddleOCR-VL-1.5'
+        $env:KOMDIT_OCR_MODEL = 'C:\Models\PaddleOCR-VL-1.5'
         $env:KOMDIT_OCR_MIN_LINES = '3'
         komdit sync
         komdit status

@@ -65,12 +65,13 @@ except ImportError:
 			}
 		}
 	} else {
-		dir := os.Getenv("KOMDIT_PADDLE_MODEL")
-		for _, file := range []string{"model.safetensors", "config.json", "preprocessor_config.json", "tokenizer.json"} {
-			if info, err := os.Stat(filepath.Join(dir, file)); err != nil || !info.Mode().IsRegular() {
-				reason = "check KOMDIT_PADDLE_MODEL: missing " + file
-				break
-			}
+		dir := os.Getenv("KOMDIT_OCR_MODEL")
+		weights, _ := filepath.Glob(filepath.Join(dir, "*.safetensors"))
+		if len(weights) == 0 {
+			reason = "check KOMDIT_OCR_MODEL: missing safetensors"
+		}
+		if info, err := os.Stat(filepath.Join(dir, "config.json")); err != nil || !info.Mode().IsRegular() {
+			reason = "check KOMDIT_OCR_MODEL: missing config.json"
 		}
 	}
 	if reason != "" {
@@ -81,19 +82,23 @@ except ImportError:
 }
 
 func converter(path string) string {
+	if imageFile(path) {
+		if os.Getenv("KOMDIT_OCR_MODEL") != "" {
+			return paddle
+		}
+		if os.Getenv("KOMDIT_IMAGE_MODEL") != "" {
+			return qwen
+		}
+		return ""
+	}
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".hwp", ".hwpx":
 		return "unhwp"
 	case ".pdf":
-		if os.Getenv("KOMDIT_PADDLE_MODEL") != "" {
+		if os.Getenv("KOMDIT_OCR_MODEL") != "" {
 			return paddle
 		}
 		return "markitdown"
-	case ".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".gif", ".avif", ".jfif":
-		if os.Getenv("KOMDIT_PADDLE_MODEL") != "" {
-			return paddle
-		}
-		return ""
 	case ".docx", ".xlsx", ".pptx", ".html", ".htm", ".csv":
 		return "markitdown"
 	case ".doc", ".ppt", ".xls", ".tsv", ".txt", ".eml", ".msg", ".mbox", ".odt", ".ods", ".odp", ".rtf":

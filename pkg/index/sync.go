@@ -88,7 +88,7 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 		return 0, e
 	}
 	used := match(old, now)
-	enabled := os.Getenv("KOMDIT_PADDLE_MODEL") != ""
+	enabled := os.Getenv("KOMDIT_OCR_MODEL") != ""
 	lines, err := minOCRLines()
 	if enabled && err != nil {
 		return 0, err
@@ -113,6 +113,18 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 }
 func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (*sql.Tx, error), ready bool, lines, retryAt, deleted int) (int, error) {
 	var e error
+	var captions map[string]captionResult
+	if root := os.Getenv("KOMDIT_IMAGE_MODEL"); root != "" {
+		parallel, err := imageParallel()
+		if err != nil {
+			return 0, err
+		}
+		c := captioner{root: root, parallel: parallel}
+		captions, tx, e = c.prepare(tx, now, checkpoint)
+		if e != nil {
+			return 0, e
+		}
+	}
 	failed, converted := 0, 0
 	checkedDetector, imagesReady := false, false
 	worker := ocrWorker{mode: mode}
@@ -144,7 +156,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 					imagesReady = lines == 0 || detectorReady()
 					checkedDetector = true
 				}
-				if !imagesReady && r.state == "failed" {
+				if !imagesReady && r.state == "failed" && captions == nil {
 					failed++
 					fmt.Fprintf(os.Stderr, "WARN: preserving failed image id=%d until image OCR is available\n", r.id)
 					continue
@@ -178,6 +190,13 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			body, fresh, e = loadBody(tx, r, failedConversions.wrap(r, lines, convertOne), available, lines)
 			if e != nil {
 				return 0, e
+			}
+			if captions != nil && imageFile(r.path) {
+				description := captions[r.digest]
+				body = addCaption(r, body, description)
+				fresh = fresh || description.fresh
+				description.fresh = false
+				captions[r.digest] = description
 			}
 			if fresh {
 				converted++
@@ -292,6 +311,11 @@ func (mode batchMode) ocrWindow(tx *sql.Tx, records []*record, lines int) []stri
 func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (string, bool, error) {
 	r.reason = ""
 	primary := converter(r.path)
+	// Reuse any matching OCR text even in description-only mode.
+	if primary == qwen {
+		primary = paddle
+		ready = false
+	}
 	engines := []string{primary}
 	if primary == paddle && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 		engines = append(engines, "markitdown", "go-fast")

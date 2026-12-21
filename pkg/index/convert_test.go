@@ -8,7 +8,7 @@ import (
 )
 
 func TestDocumentFormats(t *testing.T) {
-	t.Setenv("KOMDIT_PADDLE_MODEL", "")
+	t.Setenv("KOMDIT_OCR_MODEL", "")
 	for path, want := range map[string]string{
 		"공유 문서/보고서.HwP": "unhwp", "1.hwpx": "unhwp", "계약서.DocX": "markitdown",
 		"장부.XLSX": "markitdown", "1.pptx": "markitdown", "1.pdf": "markitdown",
@@ -21,7 +21,7 @@ func TestDocumentFormats(t *testing.T) {
 }
 
 func TestFastRouting(t *testing.T) {
-	t.Setenv("KOMDIT_PADDLE_MODEL", "")
+	t.Setenv("KOMDIT_OCR_MODEL", "")
 	for _, ext := range strings.Fields("doc ppt xls tsv txt eml msg mbox odt ods odp rtf") {
 		if converter("한글."+ext) != "go-fast" {
 			t.Error(ext)
@@ -65,7 +65,7 @@ func TestFastFallback(t *testing.T) {
 func TestOCRUnavailable(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("PATH", t.TempDir())
-	t.Setenv("KOMDIT_PADDLE_MODEL", "")
+	t.Setenv("KOMDIT_OCR_MODEL", "")
 	if supported("a.png") {
 		t.Fatal("OCR should be opt-in")
 	}
@@ -79,7 +79,7 @@ func TestOCRUnavailable(t *testing.T) {
 	}
 	for _, enabled := range []bool{false, true} {
 		if enabled {
-			t.Setenv("KOMDIT_PADDLE_MODEL", t.TempDir())
+			t.Setenv("KOMDIT_OCR_MODEL", t.TempDir())
 			if converter("file.PDF") != paddle || converter("file.png") != paddle || converter("file.docx") != "markitdown" {
 				t.Fatal("unexpected routing")
 			}
