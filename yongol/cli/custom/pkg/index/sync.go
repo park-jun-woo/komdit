@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
@@ -48,15 +49,25 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 	for _, r := range now {
 		prior := previous[r.id]
 		retry := false
-		if prior != nil && prior.digest == r.digest {
-			retry = prior.state == "failed"
+		if prior != nil {
+			changed := prior.digest != r.digest
+			r.skip = verdict(skipPermanentGraph, "permanent", strings.HasPrefix(prior.reason, "PERMANENT: "), "changed", changed, "moved", prior.path != r.path, "manual", false)
+			if r.skip {
+				r.reason = prior.reason
+				r.unchanged = true
+				r.state = "failed"
+				first = append(first, r)
+				continue
+			}
+			retry = verdict(requeueGraph, "failed", verdict(retryErrorGraph, "state", prior.state), "changed", changed)
+			r.retried = retry || prior.state == "recovered" && !changed
 			if !retry && ready && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 				var hit int
 				err := tx.QueryRow("SELECT 1 FROM cache WHERE key=?", ocrKey(r, 3)).Scan(&hit)
 				if err != nil && !errors.Is(err, sql.ErrNoRows) {
 					return 0, err
 				}
-				retry = errors.Is(err, sql.ErrNoRows)
+				retry = verdict(deferPDFGraph, "cached", err == nil, "changed", changed, "ext", ".pdf", "ocr", ready)
 			}
 		}
 		if retry {
@@ -70,14 +81,14 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 }
 
 func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, checkpoint func() (*sql.Tx, error)) (int, error) {
-	rows, e := tx.Query("SELECT id,path,identity,digest,state FROM files WHERE state!='deleted'")
+	rows, e := tx.Query("SELECT id,path,identity,digest,state,coalesce(reason,'') FROM files WHERE state!='deleted'")
 	if e != nil {
 		return 0, e
 	}
 	var old []*record
 	for rows.Next() {
 		r := new(record)
-		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest, &r.state); e != nil {
+		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest, &r.state, &r.reason); e != nil {
 			return 0, e
 		}
 		if !belongsToAny(offline, r.path) {
@@ -113,6 +124,13 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 }
 func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (*sql.Tx, error), ready bool, lines, retryAt, deleted int) (int, error) {
 	var e error
+	started := time.Now()
+	for _, r := range now {
+		if !r.skip && r.state != "deleted" {
+			r.reason = sourceIssue(r.path)
+			r.skip = r.reason != ""
+		}
+	}
 	var captions map[string]captionResult
 	if root := os.Getenv("KOMDIT_IMAGE_MODEL"); root != "" {
 		parallel, err := imageParallel()
@@ -125,7 +143,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			return 0, e
 		}
 	}
-	failed, converted := 0, 0
+	failed, converted, partial := 0, 0, 0
 	checkedDetector, imagesReady := false, false
 	worker := ocrWorker{mode: mode}
 	failedConversions := make(syncFailures)
@@ -137,6 +155,8 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 	}()
 	defer worker.stop()
 	for i, r := range now {
+		fmt.Fprintf(os.Stderr, "file=%d/%d elapsed=%s %q\n", i+1, len(now), time.Since(started).Round(time.Millisecond), r.path)
+		worker.recovered = false
 		if r.id == 0 {
 			res, e := tx.Exec("INSERT INTO files DEFAULT VALUES")
 			if e != nil {
@@ -147,9 +167,18 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 				return 0, e
 			}
 		}
+		if r.skip {
+			failed++
+			if r.unchanged {
+				fmt.Fprintf(os.Stderr, "skipped id=%d %s\n", r.id, r.reason)
+				continue
+			}
+			r.state = "failed"
+			fmt.Fprintf(os.Stderr, "failed id=%d %s\n", r.id, r.reason)
+		}
 		var body string
 		var fresh bool
-		if r.state != "deleted" {
+		if r.state != "deleted" && !r.skip {
 			available := ready
 			if ready && converter(r.path) == paddle && !strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 				if !checkedDetector {
@@ -188,6 +217,17 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 				return worker.next(path)
 			}
 			body, fresh, e = loadBody(tx, r, failedConversions.wrap(r, lines, convertOne), available, lines)
+			if errors.Is(e, errParallelOOM) && checkpoint != nil {
+				reason := "WARN: OCR OutOfMemoryError (VRAM 부족): " + e.Error()
+				_, saveErr := tx.Exec("UPDATE files SET path=?,identity=?,digest=?,state='failed',reason=? WHERE id=?", r.path, r.key, r.digest, reason, r.id)
+				if saveErr == nil {
+					saveErr = publish(&record{id: r.id, state: "failed"}, "")
+				}
+				if saveErr == nil {
+					_, saveErr = checkpoint()
+				}
+				return 0, errors.Join(e, saveErr)
+			}
 			if e != nil {
 				return 0, e
 			}
@@ -202,10 +242,18 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 				converted++
 			}
 			r.state = "active"
-			if body == "" && r.reason == "" {
+			facts := []any{"chars", int64(len(body)), "warning", r.reason != "", "retried", r.retried || worker.recovered}
+			switch {
+			case verdict(discardBlankGraph, facts...):
 				r.state = "empty"
-			}
-			if r.reason != "" && body == "" {
+			case verdict(partialResultGraph, facts...):
+				r.state = "partial"
+				partial++
+				fmt.Fprintf(os.Stderr, "partial id=%d %s\n", r.id, r.reason)
+			case verdict(recoveredResultGraph, facts...):
+				r.state = "recovered"
+				fmt.Fprintf(os.Stderr, "recovered id=%d\n", r.id)
+			case verdict(failedResultGraph, facts...):
 				r.state = "failed"
 				failed++
 				fmt.Fprintf(os.Stderr, "%q: %q\n", r.path, r.reason)
@@ -230,8 +278,8 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			fmt.Printf("saved=%d/%d converted=%d failed=%d\n", i+1, len(now), converted, failed)
 		}
 	}
-	fmt.Printf("active=%d converted=%d failed=%d deleted=%d\n", len(now)-deleted-failed, converted, failed, deleted)
-	return failed, nil
+	fmt.Printf("active=%d converted=%d failed=%d partial=%d deleted=%d elapsed=%s\n", len(now)-deleted-failed-partial, converted, failed, partial, deleted, time.Since(started).Round(time.Millisecond))
+	return failed + partial, nil
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 func publish(r *record, body string) error {
@@ -245,7 +293,7 @@ func publish(r *record, body string) error {
 	if e == nil && !strings.HasPrefix(string(old), header) {
 		return fmt.Errorf("unmanaged file %s", file)
 	}
-	if r.state != "active" {
+	if r.state != "active" && r.state != "partial" && r.state != "recovered" {
 		if os.IsNotExist(e) {
 			return nil
 		}
@@ -279,7 +327,7 @@ func ocrKey(r *record, lines int) string {
 	ext := strings.ToLower(filepath.Ext(r.path))
 	key := paddle + ":" + ext + ":" + r.digest
 	if ext == ".pdf" {
-		return "kv1:" + key
+		return "kv2:" + key
 	}
 	if lines == 3 {
 		return "scan1:" + key
@@ -294,7 +342,7 @@ func (mode batchMode) ocrWindow(tx *sql.Tx, records []*record, lines int) []stri
 	seen := map[string]bool{ocrKey(records[0], lines): true}
 	pdf := strings.EqualFold(filepath.Ext(paths[0]), ".pdf")
 	for _, r := range records[1:] {
-		if len(paths) >= mode.size() || r.state == "deleted" || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+		if len(paths) >= mode.size() || r.skip || r.state == "deleted" || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 			break
 		}
 		key := ocrKey(r, lines)
@@ -317,15 +365,16 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		ready = false
 	}
 	engines := []string{primary}
-	if primary == paddle && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+	if verdict(fallbackPDFGraph, "engine", primary, "ext", strings.ToLower(filepath.Ext(r.path))) {
 		engines = append(engines, "markitdown", "go-fast")
-	} else if primary == "markitdown" {
+	} else if verdict(fallbackOfficeGraph, "engine", primary) {
 		engines = append(engines, "go-fast")
 	}
 	key := strings.ToLower(filepath.Ext(r.path)) + ":" + r.digest
 	var failures []error
 	for _, engine := range engines {
 		r.engine = engine
+		r.retried = r.retried || len(failures) > 0
 		cacheKey := key
 		// Existing cache keys identify the original default converter.
 		if engine == "go-fast" && primary != "go-fast" || engine == paddle {
@@ -337,7 +386,7 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		var body string
 		err := tx.QueryRow("SELECT body FROM cache WHERE key=?", cacheKey).Scan(&body)
 		if err == nil {
-			if imageReferencesOnly(engine, body) {
+			if verdict(rejectPlaceholderGraph, "links", imageReferencesOnly(engine, body)) {
 				failures = append(failures, errOnlyImages)
 				continue
 			}
@@ -346,24 +395,39 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		if !errors.Is(err, sql.ErrNoRows) {
 			return "", false, err
 		}
-		if engine == paddle && !ready {
+		if verdict(skipUnavailableGraph, "engine", engine, "ready", ready) {
 			if len(engines) == 1 {
+				if converter(r.path) != qwen {
+					r.reason = "WARN: OCR unavailable"
+				}
 				return "", false, nil
 			}
+			r.reason = "WARN: OCR unavailable; fallback text may be incomplete"
 			continue
 		}
 		body, err = fn(r.path, engine)
 		if errors.Is(err, errParallelOOM) {
 			return "", false, err
 		}
+		if errors.Is(err, errPDFPassword) {
+			r.reason = sourceReason("encrypted", "암호가 필요한 PDF")
+			return "", false, nil
+		}
 		err = conversionError(engine, body, err)
-		if err != nil && engine == "go-fast" && strings.EqualFold(filepath.Ext(r.path), ".docx") && blankDOCX(r.path) {
+		if err != nil && engine == "go-fast" && strings.EqualFold(filepath.Ext(r.path), ".docx") && verdict(blankDocumentGraph, "blank", blankDOCX(r.path)) {
 			body, err = "", nil
 		}
 		if err != nil {
 			if engine == paddle {
 				r.reason = fmt.Sprintf("WARN: OCR unavailable (%v); fallback text may be incomplete", err)
 				fmt.Fprintf(os.Stderr, "WARN: %s failed for %q: %v\n", paddle, r.path, err)
+			}
+			if verdict(partialResultGraph, "warning", true, "chars", int64(len(body))) && engine == paddle {
+				after, e := inspect(r.path)
+				if e != nil || after.digest != r.digest {
+					return "", false, fmt.Errorf("changed during conversion: %s", r.path)
+				}
+				return body, false, nil
 			}
 			failures = append(failures, err)
 			continue
@@ -375,6 +439,6 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		_, err = tx.Exec("INSERT INTO cache VALUES (?,?)", cacheKey, body)
 		return body, true, err
 	}
-	r.reason = errors.Join(failures...).Error()
+	r.reason = strings.TrimSpace(r.reason + " " + errors.Join(failures...).Error())
 	return "", false, nil
 }

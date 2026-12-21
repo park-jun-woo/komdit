@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // The main transaction may be rolled back while this file is in flight.
@@ -24,6 +25,8 @@ func openPDFPages() (*sql.DB, error) {
 	}
 	return db, nil
 }
+
+var errPDFPassword = errors.New("PDF password required")
 
 type pdfProgress struct {
 	path, key, digest string
@@ -67,20 +70,21 @@ func (w *ocrWorker) pdfWithStart(db *sql.DB, r *record, start func() error) (str
 			return "", err
 		}
 	}
+	w.recovered = len(p.pages) > 0
 	if err = w.pdfPass(db, p); err != nil {
 		w.stop()
 		return "", err
 	}
-	if len(p.failed) > 0 {
-		return "", fmt.Errorf("OCR failed pages: %v", p.failed)
-	}
 	var b strings.Builder
 	for n := 1; n <= p.count; n++ {
 		text, ok := p.pages[n]
-		if !ok {
+		if !ok && p.failed[n] == "" {
 			return "", fmt.Errorf("missing PDF page %d", n)
 		}
 		b.WriteString(text)
+	}
+	if len(p.failed) > 0 {
+		return b.String(), fmt.Errorf("OCR failed pages: %v", p.failed)
 	}
 	if b.Len() == 0 {
 		return "", nil
@@ -100,14 +104,21 @@ func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress) error {
 	if err != nil {
 		return err
 	}
+	started := time.Now()
+	progress := func() {
+		fmt.Fprintf(os.Stderr, "PDF %q pages=%d/%d failed=%d elapsed=%s\n", p.path, len(p.pages), p.count, len(p.failed), time.Since(started).Round(time.Millisecond))
+	}
 	announced := false
 	for {
 		result, err := w.read()
 		if err != nil {
 			return fmt.Errorf("OCR PDF (%d/%d saved): %w", len(p.pages), p.count, err)
 		}
-		if result.Error == "OutOfMemoryError" && w.mode.strict {
+		if verdict(stopOCRGraph, "cause", result.Error, "strict", w.mode.strict) {
 			return fmt.Errorf("--parallel %d: %w; lower N or use --serial", w.mode.size(), errParallelOOM)
+		}
+		if verdict(unreadablePDFGraph, "code", int64(result.Code)) {
+			return errPDFPassword
 		}
 		if result.Error != "" {
 			return fmt.Errorf("OCR PDF: %s", result.Error)
@@ -118,10 +129,7 @@ func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress) error {
 			}
 			p.count = result.Count
 			announced = true
-			continue
-		}
-		if result.Retry {
-			fmt.Fprintln(os.Stderr, "WARN: OCR retry with page split, smaller batch or reduced resolution")
+			progress()
 			continue
 		}
 		if result.Done {
@@ -133,15 +141,21 @@ func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress) error {
 			return fmt.Errorf("unexpected PDF page %d", n)
 		}
 		if result.Failed != "" {
-			p.failed[n] = result.Failed
+			p.failed[n] = ocrIssue(result.Failed)
+			if result.Native != "" {
+				p.pages[n] = fmt.Sprintf("## %d쪽 (부분)\n\n%s\n\n", n, result.Native)
+			}
+			progress()
 			continue
 		}
-		if result.Page == nil || strings.ContainsRune(*result.Page, 0) {
+		if verdict(missingOutputGraph, "missing", result.Page == nil) {
 			return fmt.Errorf("invalid PDF page %d", n)
 		}
+		*result.Page = strings.ReplaceAll(*result.Page, "\x00", "")
 		if _, err = db.Exec("INSERT OR REPLACE INTO pages VALUES (?,?,?)", p.key, n, *result.Page); err != nil {
 			return err
 		}
 		p.pages[n] = *result.Page
+		progress()
 	}
 }

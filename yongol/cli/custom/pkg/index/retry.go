@@ -15,7 +15,7 @@ func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*
 	if err != nil {
 		return 0, nil, err
 	}
-	rows, err := tx.Query("SELECT id,path,digest,state,reason FROM files WHERE state='failed' OR (state='active' AND reason!='') ORDER BY id")
+	rows, err := tx.Query("SELECT id,path,digest,state,reason FROM files WHERE state IN ('failed','partial') OR (state='active' AND reason!='') ORDER BY id")
 	if err != nil {
 		return 0, nil, err
 	}
@@ -63,7 +63,7 @@ func retrySource(old *record, roots []string, ready bool) (*record, error) {
 	if strings.Contains(old.reason, "WARN: image description") && os.Getenv("KOMDIT_IMAGE_MODEL") == "" {
 		return nil, errors.New("restore KOMDIT_IMAGE_MODEL before retrying")
 	}
-	if engine == "" || !ready && (engine == paddle || strings.HasPrefix(old.reason, "WARN: OCR") || strings.HasPrefix(old.reason, "OCR:")) {
+	if engine == "" || verdict(unavailableRetryGraph, "ready", ready, "required", engine == paddle || strings.HasPrefix(old.reason, "WARN: OCR") || strings.HasPrefix(old.reason, "OCR:")) {
 		return nil, errors.New("restore OCR settings before retrying")
 	}
 	info, err := os.Lstat(old.path)
@@ -87,6 +87,7 @@ func retrySource(old *record, roots []string, ready bool) (*record, error) {
 	if r.digest != old.digest {
 		return nil, errors.New("source changed; run komdit sync")
 	}
-	r.id, r.state = old.id, old.state
+	r.id, r.state, r.retried = old.id, old.state, true
+	r.skip = verdict(skipPermanentGraph, "permanent", strings.HasPrefix(old.reason, "PERMANENT: "), "changed", false, "moved", false, "manual", true)
 	return r, nil
 }

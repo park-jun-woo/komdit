@@ -15,7 +15,6 @@ from markitdown import MarkItDown
 
 MIN_LINES = 3
 BATCH_SIZE = 4
-STRICT_BATCH = False
 
 
 @cache
@@ -134,66 +133,72 @@ def split_page(image):
     return [image.crop((0, 0, width, cut)), image.crop((0, cut, width, height))]
 
 
-def recover_page(image, notify, remaining):
+def recover_page(image, depth):
     parts = split_page(image)
     if not parts:
         return "TruncatedOutput", None
     lines = []
     for part in parts:
-        notify()
-        error, text = next(infer([part], notify, remaining=remaining))
+        error, text = next(infer([part], depth=depth))
         if error or not text:
             return error or "TruncatedOutput", None
         lines.append(text)
     return None, "\n".join(lines)
 
 
-def infer(images, notify, remaining=2, limits=None):
+def ask(kind, **facts):
+    print(json.dumps({"ask": kind, "facts": facts}), file=sys.__stdout__, flush=True)
+    return json.loads(sys.stdin.readline())
+
+
+def infer(images, depth=0, limits=None):
     import torch
 
     if limits is None:
         limits = [2_100_000, 1_003_520]
         if sys.platform != "win32":
             limits.insert(0, 4_200_000)
-    for pos, limit in enumerate(limits):
-        try:
-            results = recognize(images, limit)
-        except torch.cuda.OutOfMemoryError:
-            if STRICT_BATCH:
-                raise
-            results = None
-        except Exception as exc:
-            if len(images) == 1:
-                yield type(exc).__name__, None
-                return
-            results = None
-        if results is not None:
-            for image, text in zip(images, results, strict=True):
-                if text is not None:
-                    yield None, text
-                elif len(images) > 1:
-                    notify()
-                    yield from infer([image], notify, remaining, limits[pos:])
-                elif pos + 1 < len(limits) and image.width * image.height > 500_000:
-                    notify()
-                    smaller = min(limits[-1], image.width * image.height * 2 // 3)
-                    yield from infer([image], notify, remaining, [smaller])
-                elif remaining > 0:
-                    yield recover_page(image, notify, remaining - 1)
-                else:
-                    yield "TruncatedOutput", None
-            return
+    try:
+        results = recognize(images, limits[0])
+    except Exception as exc:
+        cause = type(exc).__name__
+        action = ask("recover", cause=cause, count=len(images), smaller=len(limits)>1,
+                     pixels=0, depth=depth)
+        if action == "stop":
+            raise
+        results = None
+    if results is None:
         gc.collect()
         torch.cuda.empty_cache()
-        if len(images) > 1:
+        if action == "batch":
             mid = len(images) // 2
             for part in (images[:mid], images[mid:]):
-                notify()
-                yield from infer(part, notify, remaining)
-            return
-        if limit != limits[-1]:
-            notify()
-    yield "OutOfMemoryError", None
+                yield from infer(part, depth, limits)
+        elif action == "resolution":
+            yield from infer(images, depth, limits[1:])
+        else:
+            for _ in images:
+                yield cause, None
+        return
+    for image, text in zip(images, results, strict=True):
+        if text is not None:
+            text = text.replace("\x00","").strip()
+            if ask("output", chars=len(text), attempted=True) == "empty":
+                yield "EmptyOutput", None
+                continue
+            yield None, text
+            continue
+        pixels = getattr(image, "width", 0) * getattr(image, "height", 0)
+        action = ask("recover", cause="TruncatedOutput", count=len(images),
+                     smaller=len(limits)>1, pixels=pixels, depth=depth)
+        if action == "single":
+            yield from infer([image], depth, limits)
+        elif action == "resolution":
+            yield from infer([image], depth, [min(limits[-1], pixels*2//3)])
+        elif action == "split":
+            yield recover_page(image, depth+1)
+        else:
+            yield "TruncatedOutput", None
 
 
 def page_text(doc, index, converter):
@@ -203,17 +208,19 @@ def page_text(doc, index, converter):
         single.save(stream)
     stream.seek(0)
     text = converter.convert_stream(stream, file_extension=".pdf").text_content.strip()
-    if text:
-        return "MarkItDown", text
+    text = text.replace("\x00", "").strip()
     page = doc[index]
     try:
+        raster = any(page.get_objects(filter=[pdf.raw.FPDF_PAGEOBJ_IMAGE]))
         scale = min(200 / 72, 3200 / max(page.get_size()))
         image = page.render(scale=scale).to_pil().convert("RGB")
     finally:
         page.close()
-    if image.convert("L").getextrema() == (255, 255):
-        return "", ""
-    return "PaddleOCR-VL-1.5", image
+    if ask("page", chars=sum(c.isalnum() for c in text), raster=raster,
+           white=image.convert("L").getextrema() == (255, 255)) == "ocr":
+        image.info["native"] = text
+        return "PaddleOCR-VL-1.5", image
+    return ("MarkItDown", text) if text else ("", "")
 
 
 @cache
@@ -233,15 +240,14 @@ def detector():
 
 def document_layout(boxes, pixels):
     # Separate words on the same baseline count as one row.
-    if sum(w * h for y, w, h in boxes) < pixels * 0.01:
-        return False
+    area = sum(w * h for y, w, h in boxes) * 10000 // pixels
     rows = 0
     bottom = -1
     for y, w, h in sorted(boxes, key=lambda box: box[0] + box[2]):
         if y >= bottom:
             rows += 1
             bottom = y + h
-    return rows >= MIN_LINES
+    return rows, area
 
 
 def is_document(image):
@@ -250,8 +256,7 @@ def is_document(image):
 
     width, height = [32 * max(1, round(d * 20 / max(image.size))) for d in image.size]
     bgr = cv2.resize(np.asarray(image)[:, :, ::-1], (width, height))
-    if np.mean((bgr.min(2) > 160) & (np.ptp(bgr, axis=2) < 45)) <= 0.4:
-        return False
+    bright = int(np.mean((bgr.min(2) > 160) & (np.ptp(bgr, axis=2) < 45)) * 10000)
     x = bgr.astype(np.float32) / 255
     x -= [.485, .456, .406]
     x /= [.229, .224, .225]
@@ -267,7 +272,8 @@ def is_document(image):
         cv2.fillPoly(mask, [contour], 1, offset=(-x0, -y))
         if cv2.mean(prob[y:y+h, x0:x0+w], mask)[0] >= .6:
             boxes.append((y, w, h))
-    return document_layout(boxes, prob.size)
+    rows, area = document_layout(boxes, prob.size)
+    return dict(rows=rows, area=area, bright=bright)
 
 
 def pages(path):
@@ -287,7 +293,10 @@ def pages(path):
             bg = Image.new("RGB", image.size, "white")
             bg.paste(image, mask=image.getchannel("A"))
             blank = all(a == b for a, b in bg.getextrema())
-            yield f"## {number} (PaddleOCR-VL-1.5)", bg if not blank and (MIN_LINES == 0 or is_document(bg)) else ""
+            action = ask("detect", uniform=blank, minimum=MIN_LINES)
+            if action == "detect":
+                action = ask("image", uniform=blank, expected=MIN_LINES-1, **is_document(bg))
+            yield f"## {number} (PaddleOCR-VL-1.5)", bg if action == "ocr" else ""
 
 
 def events(paths):
@@ -316,7 +325,7 @@ def process(paths, send):
                     break
         if not group:
             break
-        replies = infer(images, lambda: send({"retry": True})) if images else None
+        replies = infer(images) if images else None
         for title, value in group:
             if title is None:
                 send({"error": error or value} if error or value else {"done": True})
@@ -330,13 +339,20 @@ def process(paths, send):
 
 def pdf_batch(batch, send):
     images = [value for _, _, value in batch if not isinstance(value, str)]
-    replies = infer(images, lambda: send({"retry": True})) if images else None
+    replies = infer(images) if images else None
     for number, source, value in batch:
+        native = getattr(value, "info", {}).get("native", "")
         if not isinstance(value, str):
             failure, value = next(replies)
             if failure:
-                send({"number": number, "failed": failure})
+                send({"number": number, "failed": failure, **({"native": native} if native else {})})
                 continue
+        if native:
+            norm = lambda line: "".join(line.casefold().split())
+            existing = {norm(line) for line in native.splitlines()}
+            extra = [line for line in (value or "").splitlines() if norm(line) not in existing]
+            value = "\n".join([native, *extra])
+            source = "MarkItDown + " + source
         text = f"## {number}쪽 ({source})\n\n{value}\n\n" if value else ""
         send({"number": number, "page": text})
 
@@ -370,7 +386,7 @@ def pdf_request(request, send):
                     pdf_batch(batch, send)
         send({"done": True})
     except Exception as exc:
-        send({"error": type(exc).__name__})
+        send({"error": type(exc).__name__, "code": getattr(exc, "err_code", 0) if isinstance(exc, pdf.PdfiumError) else 0})
 
 
 def serve():
@@ -391,7 +407,6 @@ if __name__ == "__main__":
         detector()
     else:
         MIN_LINES = int(sys.argv[1])
-        if len(sys.argv) >= 4:
+        if len(sys.argv) >= 3:
             BATCH_SIZE = int(sys.argv[2])
-            STRICT_BATCH = sys.argv[3] == "true"
         serve()

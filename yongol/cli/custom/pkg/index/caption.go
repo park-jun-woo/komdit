@@ -94,7 +94,7 @@ func (c *captioner) prepare(tx *sql.Tx, now []*record, checkpoint func() (*sql.T
 	prefix := fmt.Sprintf("%s:nf4:v1:%x:", qwen, sha256.Sum256([]byte(folder)))
 	var queue []*record
 	for _, r := range now {
-		if r.state == "deleted" || !imageFile(r.path) {
+		if r.skip || r.state == "deleted" || !imageFile(r.path) {
 			continue
 		}
 		if _, ok := result[r.digest]; ok {

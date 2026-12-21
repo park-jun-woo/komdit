@@ -22,10 +22,10 @@ func conversionError(engine, body string, err error) error {
 	if err != nil {
 		return err
 	}
-	if imageReferencesOnly(engine, body) {
+	if verdict(rejectPlaceholderGraph, "links", imageReferencesOnly(engine, body)) {
 		return errOnlyImages
 	}
-	if engine != paddle && strings.TrimSpace(body) == "" {
+	if engine != paddle && verdict(emptyOutputGraph, "chars", int64(len(strings.TrimSpace(body)))) {
 		return errors.New("empty conversion")
 	}
 	return nil
@@ -41,7 +41,7 @@ func (failed syncFailures) wrap(r *record, lines int, fn convertFunc) convertFun
 		err = conversionError(engine, body, err)
 		// A missing or inaccessible source is not evidence about another copy.
 		var pathErr *os.PathError
-		if err != nil && !errors.As(err, &pathErr) {
+		if err != nil && (engine != paddle || body == "") && !errors.As(err, &pathErr) {
 			failed[key] = err
 		}
 		return body, err

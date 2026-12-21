@@ -93,8 +93,8 @@ func TestOCRUnavailable(t *testing.T) {
 		err = run("sync")
 		os.Stderr = prev
 		out.Close()
-		if err != nil {
-			t.Fatal(err)
+		if (err != nil) != enabled {
+			t.Fatalf("enabled=%t, sync error=%v", enabled, err)
 		}
 		data, err := os.ReadFile(out.Name())
 		if err != nil {

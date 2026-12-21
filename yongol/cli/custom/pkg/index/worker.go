@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
 	"io"
 	"os"
 	"os/exec"
@@ -17,11 +18,12 @@ import (
 
 // One model per sync, with ordered replies for a bounded window. Only a completed file may enter the cache.
 type ocrWorker struct {
-	mode    batchMode
-	cmd     *exec.Cmd
-	input   io.WriteCloser
-	output  *json.Decoder
-	pending []string
+	mode      batchMode
+	cmd       *exec.Cmd
+	input     io.WriteCloser
+	output    *json.Decoder
+	pending   []string
+	recovered bool
 }
 
 func minOCRLines() (int, error) {
@@ -41,7 +43,7 @@ func (w *ocrWorker) start() error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines), strconv.Itoa(w.mode.size()), strconv.FormatBool(w.mode.strict))
+	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines), strconv.Itoa(w.mode.size()))
 	return w.open(cmd)
 }
 
@@ -92,19 +94,67 @@ func killOCR(cmd *exec.Cmd) {
 }
 
 type ocrReply struct {
+	Code   int
+	Ask    string
+	Facts  map[string]any
+	Native string
 	Count  int
 	Number int
 	Failed string
-	Retry  bool
-	Page   *string
-	Done   bool
-	Error  string
+
+	Page  *string
+	Done  bool
+	Error string
 }
 
 func (w *ocrWorker) read() (ocrReply, error) {
-	var reply ocrReply
-	err := w.output.Decode(&reply)
-	return reply, err
+	for {
+		var reply ocrReply
+		if err := w.output.Decode(&reply); err != nil {
+			return reply, err
+		}
+		if reply.Ask == "" {
+			return reply, nil
+		}
+		ctx := tm.NewContext()
+		for k, v := range reply.Facts {
+			if n, ok := v.(float64); ok {
+				v = int64(n)
+			}
+			ctx.Set(k, v)
+		}
+		ctx.Set("strict", w.mode.strict)
+		var routes []decision
+		switch reply.Ask {
+		case "page":
+			routes = []decision{{scanPageGraph, "ocr"}, {readPageGraph, "ocr"}}
+		case "output":
+			routes = []decision{{emptyRecognitionGraph, "empty"}}
+		case "detect":
+			routes = []decision{{rawImageGraph, "ocr"}, {detectImageGraph, "detect"}}
+		case "image":
+			routes = []decision{{readImageGraph, "ocr"}}
+		case "recover":
+			routes = []decision{{stopOCRGraph, "stop"}, {retrySingleGraph, "single"}, {batchOCRGraph, "batch"}, {retryResolutionGraph, "resolution"}, {resizeOCRGraph, "resolution"}, {splitOCRGraph, "split"}}
+		default:
+			return reply, errors.New("invalid OCR question")
+		}
+		action, err := decide(ctx, routes)
+		if err != nil {
+			return reply, err
+		}
+		if err = json.NewEncoder(w.input).Encode(action); err != nil {
+			return reply, err
+		}
+		if reply.Ask == "recover" {
+			label := action
+			if label == "" {
+				label = "failed"
+			}
+			fmt.Fprintf(os.Stderr, "OCR cause=%v action=%s\n", reply.Facts["cause"], label)
+			w.recovered = w.recovered || action != "" && action != "stop"
+		}
+	}
 }
 
 func (w *ocrWorker) request(paths []string) (string, error) {
@@ -143,15 +193,11 @@ func (w *ocrWorker) next(path string) (string, error) {
 			w.stop()
 			return "", fmt.Errorf("OCR page %w", err)
 		}
-		if result.Error == "OutOfMemoryError" && w.mode.strict {
+		if verdict(stopOCRGraph, "cause", result.Error, "strict", w.mode.strict) {
 			return "", fmt.Errorf("--parallel %d: %w; lower N or use --serial", w.mode.size(), errParallelOOM)
 		}
 		if result.Error != "" {
-			return "", fmt.Errorf("OCR: %s", result.Error)
-		}
-		if result.Retry {
-			fmt.Fprintln(os.Stderr, "WARN: OCR retry with page split, smaller batch or reduced resolution")
-			continue
+			return "", fmt.Errorf("OCR: %s", ocrIssue(result.Error))
 		}
 		if result.Done {
 			if body.Len() == 0 {
@@ -159,10 +205,50 @@ func (w *ocrWorker) next(path string) (string, error) {
 			}
 			return cleanBody(paddle, body.String())
 		}
-		if result.Page == nil {
+		if verdict(missingOutputGraph, "missing", result.Page == nil) {
 			w.stop()
 			return "", errors.New("invalid OCR response")
 		}
 		body.WriteString(*result.Page)
 	}
+}
+
+type decision struct {
+	graph  *tm.Graph
+	action string
+}
+
+func decide(ctx tm.Context, routes []decision) (string, error) {
+	for _, route := range routes {
+		v, _, err := route.graph.Evaluate(ctx)
+		if err != nil {
+			return "", err
+		}
+		if v > 0 {
+			return route.action, nil
+		}
+	}
+	return "", nil
+}
+
+func verdict(graph *tm.Graph, pairs ...any) bool {
+	ctx := tm.NewContext()
+	for i := 0; i < len(pairs); i += 2 {
+		ctx.Set(pairs[i].(string), pairs[i+1])
+	}
+	v, _, err := graph.Evaluate(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return v > 0
+}
+
+func ocrIssue(cause string) string {
+	if verdict(truncatedGraph, "cause", cause) {
+		return cause + " (출력 잘림, 페이지 분할 확인)"
+	}
+	if verdict(memoryPressureGraph, "cause", cause) {
+		return cause + " (VRAM 부족, --serial 또는 더 작은 --parallel 사용)"
+	}
+	return cause
 }

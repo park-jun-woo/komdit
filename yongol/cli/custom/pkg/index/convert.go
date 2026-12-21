@@ -1,12 +1,15 @@
 package index
 
 import (
+	"archive/zip"
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	gofast "github.com/go-fast-docs/go-fast"
 	core "github.com/go-fast-docs/go-fast-core"
 	tm "github.com/toulminhq/toulmin/go/pkg/toulmin"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,8 +147,9 @@ func cleanBody(name, out string) (string, error) {
 	}
 	body := strings.TrimPrefix(out, "\uFEFF")
 	body = strings.ReplaceAll(body, "\r\n", "\n")
-	if strings.TrimSpace(body) == "" || strings.ContainsRune(body, 0) {
-		return "", fmt.Errorf("%s: empty or binary output", name)
+	body = strings.ReplaceAll(body, "\x00", "")
+	if verdict(emptyOutputGraph, "chars", int64(len(strings.TrimSpace(body)))) {
+		return "", fmt.Errorf("%s: empty output after NUL removal", name)
 	}
 	return body, nil
 }
@@ -165,7 +169,7 @@ func readFast(ctx context.Context, path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("go-fast: %w", err)
 	}
-	if doc == nil {
+	if verdict(missingOutputGraph, "missing", doc == nil) {
 		return "", fmt.Errorf("go-fast: missing document")
 	}
 	// The default Markdown renderer omits worksheet names.
@@ -182,4 +186,81 @@ func readFast(ctx context.Context, path string) (string, error) {
 		return cleanBody("go-fast", b.String())
 	}
 	return cleanBody("go-fast", doc.Markdown())
+}
+
+// Inspect only positive structural evidence. A parser error alone may be
+// an unsupported variant or a transient read error.
+func sourceIssue(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	stat, err := f.Stat()
+	if err != nil {
+		return ""
+	}
+	if verdict(emptySourceGraph, "size", stat.Size()) {
+		return sourceReason("empty", "빈 파일 (0 bytes)")
+	}
+	buf := make([]byte, 32)
+	n, _ := f.ReadAt(buf, 0)
+	head := string(buf[:n])
+	expected := strings.ToLower(filepath.Ext(path))
+	expected = map[string]string{".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".jfif": "jpeg", ".gif": "gif", ".hwp": "ole", ".doc": "ole", ".xls": "ole", ".ppt": "ole", ".hwpx": "hwpx"}[expected]
+	format := ""
+	for sig, name := range map[string]string{"%PDF-": "pdf", "\x89PNG\r\n\x1a\n": "png", "\xff\xd8\xff": "jpeg", "GIF87a": "gif", "GIF89a": "gif"} {
+		if strings.HasPrefix(head, sig) {
+			format = name
+		}
+	}
+	if strings.HasPrefix(head, "PK\x03\x04") {
+		z, err := zip.NewReader(f, stat.Size())
+		if err != nil {
+			return ""
+		}
+		var types, encrypted, broken bool
+		parts := map[string]string{"word/document.xml": "docx", "xl/workbook.xml": "xlsx", "ppt/presentation.xml": "pptx", "Contents/content.hpf": "hwpx"}
+		var matches []string
+		for _, part := range z.File {
+			if part.Name == "[Content_Types].xml" {
+				types = true
+			}
+			if kind, ok := parts[part.Name]; ok {
+				matches = append(matches, kind)
+			}
+			encrypted = encrypted || part.Flags&1 != 0
+		}
+		if verdict(encryptedSourceGraph, "encrypted", encrypted) {
+			return sourceReason("encrypted", "암호화된 ZIP 항목")
+		}
+		if len(matches) == 1 && (types || matches[0] == "hwpx") {
+			format = matches[0]
+		}
+		for _, part := range z.File {
+			if parts[part.Name] == "" || part.UncompressedSize64 > 32<<20 {
+				continue
+			}
+			rc, e := part.Open()
+			if e != nil {
+				continue
+			}
+			_, e = io.Copy(io.Discard, io.LimitReader(rc, 32<<20+1))
+			rc.Close()
+			broken = broken || errors.Is(e, zip.ErrChecksum)
+		}
+		if verdict(brokenSourceGraph, "broken", broken) {
+			return sourceReason("checksum", "손상된 ZIP 본문 (CRC 불일치)")
+		}
+	}
+	if verdict(wrongFormatGraph, "format", format, "expected", expected) {
+		return sourceReason("mismatch", fmt.Sprintf("확장자 불일치 (%s, 실제 %s)", expected, format))
+	}
+	return ""
+}
+func sourceReason(evidence, detail string) string {
+	if verdict(permanentSourceGraph, "evidence", evidence) {
+		return "PERMANENT: " + detail
+	}
+	return detail
 }

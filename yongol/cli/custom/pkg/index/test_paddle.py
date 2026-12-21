@@ -6,17 +6,43 @@ import paddle
 
 
 class DocumentTest(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import Mock
+        self.ask = Mock(return_value="")
+        self.enterContext(patch.object(paddle, "ask", side_effect=lambda kind, **facts:
+            "" if kind == "output" else self.ask(kind, **facts)))
+
+    def test_mixed_page(self):
+        stream = paddle.io.BytesIO()
+        Image.new("RGB", (40,40), "black").save(stream,"PDF")
+        converter = unittest.mock.Mock()
+        converter.convert_stream.return_value.text_content = "1"
+        self.ask.return_value = "ocr"
+        with paddle.pdf.PdfDocument(stream.getvalue()) as doc:
+            _, image = paddle.page_text(doc,0,converter)
+        self.ask.assert_called_once_with("page", chars=1, raster=True, white=False)
+        self.assertEqual(image.info["native"],"1")
+
+    def test_merge(self):
+        image = Image.new("L", (100,100))
+        image.info["native"] = "회사 자료\n1"
+        sent = []
+        with patch.object(paddle,"infer",return_value=iter([(None,"회사자료\n본문\n1")])):
+            paddle.pdf_batch([(1,"OCR",image)],sent.append)
+        self.assertEqual(sent[0]["page"],"## 1쪽 (MarkItDown + OCR)\n\n회사 자료\n1\n본문\n\n")
+
     def test_rows(self):
         words = [(0, 40, 6), (1, 50, 6), (2, 30, 5), (12, 30, 5)]
-        self.assertFalse(paddle.document_layout(words, 10000))
-        self.assertTrue(paddle.document_layout(words + [(24, 30, 5)], 10000))
-        self.assertFalse(paddle.document_layout(words + [(24, 30, 5)], 500000))
+        self.assertEqual(paddle.document_layout(words, 10000)[0], 2)
+        self.assertEqual(paddle.document_layout(words + [(24, 30, 5)], 10000)[0], 3)
+        self.assertLess(paddle.document_layout(words + [(24, 30, 5)], 500000)[1], 100)
 
     def test_photo_skips_recognition(self):
+        self.ask.side_effect=["detect",""]
         image = Image.new("RGB", (100, 100), "white")
         image.putpixel((1, 1), (0, 0, 0))
         with patch("PIL.Image.open", return_value=image), patch.object(
-            paddle, "is_document", return_value=False
+            paddle, "is_document", return_value=dict(rows=0,area=0,bright=0)
         ) as check:
             self.assertEqual(list(paddle.pages(paddle.Path("photo.jpg")))[0][1], "")
             check.assert_called_once()
@@ -24,11 +50,12 @@ class DocumentTest(unittest.TestCase):
     @patch.object(paddle, "MIN_LINES", 4)
     def test_four_lines(self):
         rows = [(n * 10, 40, 6) for n in range(4)]
-        self.assertFalse(paddle.document_layout(rows[:3], 10000))
-        self.assertTrue(paddle.document_layout(rows, 10000))
+        self.assertEqual(paddle.document_layout(rows[:3], 10000)[0], 3)
+        self.assertEqual(paddle.document_layout(rows, 10000)[0], 4)
 
     @patch.object(paddle, "MIN_LINES", 0)
     def test_no_detector(self):
+        self.ask.return_value="ocr"
         image = Image.new("RGB", (100, 100), "white")
         image.putpixel((1, 1), (0, 0, 0))
         with patch("PIL.Image.open", return_value=image), patch.object(
@@ -42,18 +69,18 @@ class DocumentTest(unittest.TestCase):
             events = [("f1", 1), ("f2", 2), (None, None), ("f3", 3), (None, None)]
             with patch.object(paddle, "BATCH_SIZE", size), patch.object(
                 paddle, "events", return_value=iter(events)
-            ), patch.object(paddle, "infer", side_effect=lambda group, _: iter(
+            ), patch.object(paddle, "infer", side_effect=lambda group: iter(
                 (None, str(i)) for i in group
             )) as run:
                 paddle.process([], lambda _: None)
                 self.assertEqual([len(call.args[0]) for call in run.call_args_list], expected)
 
-    @patch.object(paddle, "STRICT_BATCH", True)
     def test_explicit_parallel_oom(self):
+        self.ask.return_value="stop"
         import torch
         with patch.object(paddle, "recognize", side_effect=torch.cuda.OutOfMemoryError()) as run:
             with self.assertRaises(torch.cuda.OutOfMemoryError):
-                list(paddle.infer([1, 2], lambda: None))
+                list(paddle.infer([1, 2]))
             run.assert_called_once()
 
     def test_mixed_files(self):
@@ -62,7 +89,7 @@ class DocumentTest(unittest.TestCase):
                   ("p5", 4), (None, None)]
         sent = []
         with patch.object(paddle, "events", return_value=iter(events)), patch.object(
-            paddle, "infer", side_effect=lambda group, _: iter(
+            paddle, "infer", side_effect=lambda group: iter(
                 ("failed", None) if i == 2 else (None, str(i)) for i in group
             )
         ):
@@ -74,6 +101,7 @@ class DocumentTest(unittest.TestCase):
         ])
 
     def test_split_and_retry(self):
+        self.ask.return_value="batch"
         import torch
 
         def recognize(group, limit):
@@ -82,7 +110,7 @@ class DocumentTest(unittest.TestCase):
             return [str(item) for item in group]
 
         with patch.object(paddle, "recognize", side_effect=recognize):
-            results = list(paddle.infer([1, 2, 3, 4], lambda: None))
+            results = list(paddle.infer([1, 2, 3, 4]))
         self.assertEqual(results, [(None, str(i)) for i in range(1, 5)])
 
     def test_repeat_index(self):
@@ -107,17 +135,19 @@ class DocumentTest(unittest.TestCase):
             (["top", "bottom"], (None, "top\nbottom")),
             (["", "bottom"], ("TruncatedOutput", None)),
         ]:
+            self.ask.side_effect=["single","split"]
             replies = [[None, "other"], [None], [parts[0]], [parts[1]]]
             with patch.object(paddle, "recognize", side_effect=replies) as run:
-                out = list(paddle.infer([page, page], lambda: None))
+                out = list(paddle.infer([page, page]))
                 self.assertEqual(out, [expected, (None, "other")])
                 self.assertEqual(run.call_count, 4 if parts[0] else 3)
 
     def test_isolate_before_lowering_resolution(self):
         page = Image.new("L", (1600, 2000))
+        self.ask.side_effect=["single","resolution"]
         replies = [["first", None], [None], ["last"]]
         with patch.object(paddle, "recognize", side_effect=replies) as run:
-            result = list(paddle.infer([page, page], lambda: None))
+            result = list(paddle.infer([page, page]))
         self.assertEqual(result, [(None, "first"), (None, "last")])
         calls = [c.args for c in run.call_args_list]
         self.assertEqual([len(c[0]) for c in calls], [2, 1, 1])
@@ -139,8 +169,9 @@ class DocumentTest(unittest.TestCase):
             (["a", "b"], (None, "first\na\nb")),
             (["a", None], ("TruncatedOutput", None)),
         ]:
+            self.ask.side_effect=["split","split",""]
             with patch.object(paddle, "recognize", side_effect=[[None], ["first"], [None], [last[0]], [last[1]]]) as run:
-                self.assertEqual(list(paddle.infer([page], lambda: None)), [expected])
+                self.assertEqual(list(paddle.infer([page])), [expected])
                 self.assertEqual(run.call_count, 5)
                 self.assertEqual(sum(c.args[0][0].height for c in run.call_args_list[-2:]), 250)
 
@@ -160,7 +191,7 @@ class DocumentTest(unittest.TestCase):
                            batch=4, skip=[2])
             for size in (1, 2, 4):
                 with patch.object(paddle, "page_text", return_value=("OCR", object())), patch.object(
-                    paddle, "infer", side_effect=lambda group, _: iter((None, "test") for _ in group)
+                    paddle, "infer", side_effect=lambda group: iter((None, "test") for _ in group)
                 ) as run:
                     paddle.pdf_request(dict(request, batch=size), lambda _: None)
                     self.assertEqual([len(call.args[0]) for call in run.call_args_list],

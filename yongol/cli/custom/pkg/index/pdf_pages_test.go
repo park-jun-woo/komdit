@@ -67,7 +67,7 @@ func TestPDFPageRecovery(t *testing.T) {
 			return nil
 		})
 		w.stop()
-		if round < 2 && (body != "" || err == nil || !strings.Contains(err.Error(), []string{"1/3 saved", "2:ReadError"}[round])) {
+		if round < 2 && (body != []string{"", "onethree"}[round] || err == nil || !strings.Contains(err.Error(), []string{"1/3 saved", "2:ReadError"}[round])) {
 			t.Fatal(body, err)
 		}
 		if round == 2 && (body != "onetwothree" || err != nil) {

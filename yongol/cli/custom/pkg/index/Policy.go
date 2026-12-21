@@ -19,11 +19,167 @@ func CheckingBatchConflict(ctx toulmin.Context, backing toulmin.Backing) (float6
 	return v, results
 }
 
+func CheckingBatchOCR(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(batchOCRGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "BatchOCR", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingBlankDocument(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(blankDocumentGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "BlankDocument", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingBrokenSource(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(brokenSourceGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "BrokenSource", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingDeferPDF(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(deferPDFGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "DeferPDF", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingDetectImage(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(detectImageGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "DetectImage", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingDiscardBlank(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(discardBlankGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "DiscardBlank", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingEmptyOutput(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(emptyOutputGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "EmptyOutput", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingEmptyRecognition(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(emptyRecognitionGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "EmptyRecognition", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingEmptySource(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(emptySourceGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "EmptySource", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingEncryptedSource(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(encryptedSourceGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "EncryptedSource", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 func CheckingExceedsGPU(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
 	v, results, err := tangoCaseVerdict(exceedsGPUGraph, ctx)
 	if err != nil {
 		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
 		if collect != nil && collect(ctx, "ExceedsGPU", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingFailedResult(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(failedResultGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "FailedResult", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingFallbackOffice(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(fallbackOfficeGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "FallbackOffice", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingFallbackPDF(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(fallbackPDFGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "FallbackPDF", err) {
 			return -1, err
 		}
 		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
@@ -67,6 +223,30 @@ func CheckingLegacyFile(ctx toulmin.Context, backing toulmin.Backing) (float64, 
 	return v, results
 }
 
+func CheckingMemoryPressure(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(memoryPressureGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "MemoryPressure", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingMissingOutput(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(missingOutputGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "MissingOutput", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 func CheckingOfficeFile(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
 	v, results, err := tangoCaseVerdict(officeFileGraph, ctx)
 	if err != nil {
@@ -79,11 +259,251 @@ func CheckingOfficeFile(ctx toulmin.Context, backing toulmin.Backing) (float64, 
 	return v, results
 }
 
+func CheckingPartialResult(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(partialResultGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "PartialResult", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingPermanentSource(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(permanentSourceGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "PermanentSource", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 func CheckingPlainPDF(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
 	v, results, err := tangoCaseVerdict(plainPDFGraph, ctx)
 	if err != nil {
 		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
 		if collect != nil && collect(ctx, "PlainPDF", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRawImage(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(rawImageGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RawImage", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingReadImage(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(readImageGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "ReadImage", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingReadPage(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(readPageGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "ReadPage", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRecoveredResult(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(recoveredResultGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RecoveredResult", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRejectPlaceholder(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(rejectPlaceholderGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RejectPlaceholder", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRequeue(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(requeueGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "Requeue", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingResizeOCR(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(resizeOCRGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "ResizeOCR", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRetryError(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(retryErrorGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RetryError", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRetryResolution(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(retryResolutionGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RetryResolution", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingRetrySingle(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(retrySingleGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RetrySingle", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingScanPage(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(scanPageGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "ScanPage", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingSkipPermanent(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(skipPermanentGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "SkipPermanent", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingSkipUnavailable(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(skipUnavailableGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "SkipUnavailable", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingSplitOCR(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(splitOCRGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "SplitOCR", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingStopOCR(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(stopOCRGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "StopOCR", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingTruncated(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(truncatedGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "Truncated", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingUnavailableRetry(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(unavailableRetryGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "UnavailableRetry", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingUnreadablePDF(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(unreadablePDFGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "UnreadablePDF", err) {
 			return -1, err
 		}
 		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
@@ -120,6 +540,18 @@ func CheckingUseOCR(ctx toulmin.Context, backing toulmin.Backing) (float64, any)
 	if err != nil {
 		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
 		if collect != nil && collect(ctx, "UseOCR", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+func CheckingWrongFormat(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+	v, results, err := tangoCaseVerdict(wrongFormatGraph, ctx)
+	if err != nil {
+		collect, _ := toulmin.GoContext(ctx).Value(tangoCaseErrorKey{}).(func(toulmin.Context, string, error) bool)
+		if collect != nil && collect(ctx, "WrongFormat", err) {
 			return -1, err
 		}
 		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
@@ -235,3 +667,422 @@ func newLegacyFileGraph() *toulmin.Graph {
 }
 
 var legacyFileGraph = newLegacyFileGraph()
+
+func newReadPageGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("ReadPage")
+	jjaleunBonmun := g.Rule(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(80)})
+	tekseuteumanItneunJjok := g.Except(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"raster"}}})
+	huinHwamyeon := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"white"}}})
+	tekseuteumanItneunJjok.Attacks(jjaleunBonmun)
+	huinHwamyeon.Attacks(jjaleunBonmun)
+
+	return g
+}
+
+var readPageGraph = newReadPageGraph()
+
+func newResizeOCRGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("ResizeOCR")
+	chuksoDangyeNameum := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"smaller"}}})
+	jakeunImiji := g.Except(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"pixels"}}}).With(toulmin.InSpec{Name: "target", Value: int64(500001)})
+	chulryeokJalrimAnim := g.Except(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "TruncatedOutput"})
+	dareunJangJonjae := g.Except(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"count"}}}).With(toulmin.InSpec{Name: "target", Value: int64(1)})
+	jakeunImiji.Attacks(chuksoDangyeNameum)
+	chulryeokJalrimAnim.Attacks(chuksoDangyeNameum)
+	dareunJangJonjae.Attacks(chuksoDangyeNameum)
+
+	return g
+}
+
+var resizeOCRGraph = newResizeOCRGraph()
+
+func newSplitOCRGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("SplitOCR")
+	bunhalYeoyu := g.Rule(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"depth"}}}).With(toulmin.InSpec{Name: "target", Value: int64(2)})
+	chulryeokJalrimAnim := g.Except(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "TruncatedOutput"})
+	dandokCheoriJeon := g.Except(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"count"}}}).With(toulmin.InSpec{Name: "target", Value: int64(1)})
+	haesangdoChuksoGaneung := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"smaller"}}})
+	jakeunImiji := g.Except(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"pixels"}}}).With(toulmin.InSpec{Name: "target", Value: int64(500001)})
+	chulryeokJalrimAnim.Attacks(bunhalYeoyu)
+	dandokCheoriJeon.Attacks(bunhalYeoyu)
+	haesangdoChuksoGaneung.Attacks(bunhalYeoyu)
+	jakeunImiji.Attacks(haesangdoChuksoGaneung)
+
+	return g
+}
+
+var splitOCRGraph = newSplitOCRGraph()
+
+func newBatchOCRGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("BatchOCR")
+	yeoreoJang := g.Rule(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"count"}}}).With(toulmin.InSpec{Name: "target", Value: int64(1)})
+	jikryeolBokguUseon := g.Except(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "TruncatedOutput"})
+	eomgyeokhanByeongryeolCheori := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"strict"}}})
+	jangchiMemoriChungbun := g.Except(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "OutOfMemoryError"})
+	jikryeolBokguUseon.Attacks(yeoreoJang)
+	eomgyeokhanByeongryeolCheori.Attacks(yeoreoJang)
+	jangchiMemoriChungbun.Attacks(eomgyeokhanByeongryeolCheori)
+
+	return g
+}
+
+var batchOCRGraph = newBatchOCRGraph()
+
+func newStopOCRGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("StopOCR")
+	myeongsihanByeongryeolSu := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"strict"}}})
+	jangchiMemoriChungbun := g.Except(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "OutOfMemoryError"})
+	jangchiMemoriChungbun.Attacks(myeongsihanByeongryeolSu)
+
+	return g
+}
+
+var stopOCRGraph = newStopOCRGraph()
+
+func newSkipPermanentGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("SkipPermanent")
+	hwakjeongSilpaeIryeok := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"permanent"}}})
+	haesiByeongyeong := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"changed"}}})
+	gyeongroByeongyeong := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"moved"}}})
+	sudongYocheong := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"manual"}}})
+	haesiByeongyeong.Attacks(hwakjeongSilpaeIryeok)
+	gyeongroByeongyeong.Attacks(hwakjeongSilpaeIryeok)
+	sudongYocheong.Attacks(hwakjeongSilpaeIryeok)
+
+	return g
+}
+
+var skipPermanentGraph = newSkipPermanentGraph()
+
+func newRequeueGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("Requeue")
+	jikjeonSilpae := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"failed"}}})
+	haesiByeongyeong := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"changed"}}})
+	haesiByeongyeong.Attacks(jikjeonSilpae)
+
+	return g
+}
+
+var requeueGraph = newRequeueGraph()
+
+func newEmptySourceGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("EmptySource")
+	binWonbon := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"size"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+
+	_ = binWonbon
+	return g
+}
+
+var emptySourceGraph = newEmptySourceGraph()
+
+func newEncryptedSourceGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("EncryptedSource")
+	amhoGujo := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"encrypted"}}})
+
+	_ = amhoGujo
+	return g
+}
+
+var encryptedSourceGraph = newEncryptedSourceGraph()
+
+func newBrokenSourceGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("BrokenSource")
+	sonsangJeunggeo := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"broken"}}})
+
+	_ = sonsangJeunggeo
+	return g
+}
+
+var brokenSourceGraph = newBrokenSourceGraph()
+
+func newWrongFormatGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("WrongFormat")
+	seoroDareunHyeongsik := g.Rule(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"format"}}}).With(toulmin.InSpec{Name: "target", Value: toulmin.CtxRef{Path: []string{"expected"}}})
+	hyeongsikMisang := g.Except(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"format"}}}).With(toulmin.InSpec{Name: "target", Value: ""})
+	hwakjangjaMisang := g.Except(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"expected"}}}).With(toulmin.InSpec{Name: "target", Value: ""})
+	hyeongsikMisang.Attacks(seoroDareunHyeongsik)
+	hwakjangjaMisang.Attacks(seoroDareunHyeongsik)
+
+	return g
+}
+
+var wrongFormatGraph = newWrongFormatGraph()
+
+func newMissingOutputGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("MissingOutput")
+	bonmunPildeuNurak := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"missing"}}})
+
+	_ = bonmunPildeuNurak
+	return g
+}
+
+var missingOutputGraph = newMissingOutputGraph()
+
+func newEmptyOutputGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("EmptyOutput")
+	yuhyoGeuljaEopeum := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+
+	_ = yuhyoGeuljaEopeum
+	return g
+}
+
+var emptyOutputGraph = newEmptyOutputGraph()
+
+func newPartialResultGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("PartialResult")
+	bonmunPohamGyeonggo := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"warning"}}})
+	yuhyoGeuljaEopeum := g.Except(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	yuhyoGeuljaEopeum.Attacks(bonmunPohamGyeonggo)
+
+	return g
+}
+
+var partialResultGraph = newPartialResultGraph()
+
+func newFailedResultGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("FailedResult")
+	silpaeSayu := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"warning"}}})
+	bonmunIteum := g.Except(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	bonmunIteum.Attacks(silpaeSayu)
+
+	return g
+}
+
+var failedResultGraph = newFailedResultGraph()
+
+func newRecoveredResultGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("RecoveredResult")
+	jaecheoriSuhaeng := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"retried"}}})
+	gyeonggoNameum := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"warning"}}})
+	yuhyoGeuljaEopeum := g.Except(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	gyeonggoNameum.Attacks(jaecheoriSuhaeng)
+	yuhyoGeuljaEopeum.Attacks(jaecheoriSuhaeng)
+
+	return g
+}
+
+var recoveredResultGraph = newRecoveredResultGraph()
+
+func newBlankDocumentGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("BlankDocument")
+	binMunseoGujo := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"blank"}}})
+
+	_ = binMunseoGujo
+	return g
+}
+
+var blankDocumentGraph = newBlankDocumentGraph()
+
+func newFallbackPDFGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("FallbackPDF")
+	pDFByeonhwan := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"ext"}}}).With(toulmin.InSpec{Name: "target", Value: ".pdf"})
+	ilbanPDFGyeongro := g.Except(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"engine"}}}).With(toulmin.InSpec{Name: "target", Value: "paddleocr-vl-1.5"})
+	ilbanPDFGyeongro.Attacks(pDFByeonhwan)
+
+	return g
+}
+
+var fallbackPDFGraph = newFallbackPDFGraph()
+
+func newFallbackOfficeGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("FallbackOffice")
+	ilbanByeonhwangi := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"engine"}}}).With(toulmin.InSpec{Name: "target", Value: "markitdown"})
+
+	_ = ilbanByeonhwangi
+	return g
+}
+
+var fallbackOfficeGraph = newFallbackOfficeGraph()
+
+func newTruncatedGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("Truncated")
+	chulryeokHandoDodal := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "TruncatedOutput"})
+
+	_ = chulryeokHandoDodal
+	return g
+}
+
+var truncatedGraph = newTruncatedGraph()
+
+func newMemoryPressureGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("MemoryPressure")
+	jangchiMemoriBujok := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "OutOfMemoryError"})
+
+	_ = jangchiMemoriBujok
+	return g
+}
+
+var memoryPressureGraph = newMemoryPressureGraph()
+
+func newScanPageGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("ScanPage")
+	chuchulGeuljaEopeum := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	huinHwamyeon := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"white"}}})
+	huinHwamyeon.Attacks(chuchulGeuljaEopeum)
+
+	return g
+}
+
+var scanPageGraph = newScanPageGraph()
+
+func newDeferPDFGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("DeferPDF")
+	gijonPDF := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"ext"}}}).With(toulmin.InSpec{Name: "target", Value: ".pdf"})
+	oCRMisayong := g.Except(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"ocr"}}})
+	oCRKaesiIteum := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cached"}}})
+	haesiByeongyeong := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"changed"}}})
+	oCRMisayong.Attacks(gijonPDF)
+	oCRKaesiIteum.Attacks(gijonPDF)
+	haesiByeongyeong.Attacks(gijonPDF)
+
+	return g
+}
+
+var deferPDFGraph = newDeferPDFGraph()
+
+func newRetryResolutionGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("RetryResolution")
+	jangchiMemoriBujok := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "OutOfMemoryError"})
+	chuksoDangyeSojin := g.Except(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"smaller"}}})
+	dareunJangJonjae := g.Except(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"count"}}}).With(toulmin.InSpec{Name: "target", Value: int64(1)})
+	eomgyeokhanByeongryeolCheori := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"strict"}}})
+	chuksoDangyeSojin.Attacks(jangchiMemoriBujok)
+	dareunJangJonjae.Attacks(jangchiMemoriBujok)
+	eomgyeokhanByeongryeolCheori.Attacks(jangchiMemoriBujok)
+
+	return g
+}
+
+var retryResolutionGraph = newRetryResolutionGraph()
+
+func newRetrySingleGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("RetrySingle")
+	chulryeokHandoDodal := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"cause"}}}).With(toulmin.InSpec{Name: "target", Value: "TruncatedOutput"})
+	hanJang := g.Except(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"count"}}}).With(toulmin.InSpec{Name: "target", Value: int64(2)})
+	hanJang.Attacks(chulryeokHandoDodal)
+
+	return g
+}
+
+var retrySingleGraph = newRetrySingleGraph()
+
+func newDiscardBlankGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("DiscardBlank")
+	yuhyoGeuljaEopeum := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	silpaeIteum := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"warning"}}})
+	silpaeIteum.Attacks(yuhyoGeuljaEopeum)
+
+	return g
+}
+
+var discardBlankGraph = newDiscardBlankGraph()
+
+func newPermanentSourceGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("PermanentSource")
+	hwakjeongGeungeo := g.Rule(비교.IsIn).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"evidence"}}}).With(toulmin.InSpec{Name: "list", Value: "empty,encrypted,checksum,mismatch"})
+
+	_ = hwakjeongGeungeo
+	return g
+}
+
+var permanentSourceGraph = newPermanentSourceGraph()
+
+func newRejectPlaceholderGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("RejectPlaceholder")
+	imijiRingkeumanIteum := g.Rule(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"links"}}})
+
+	_ = imijiRingkeumanIteum
+	return g
+}
+
+var rejectPlaceholderGraph = newRejectPlaceholderGraph()
+
+func newEmptyRecognitionGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("EmptyRecognition")
+	chulryeokEopeum := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"chars"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	oCRMisilhaeng := g.Except(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"attempted"}}})
+	oCRMisilhaeng.Attacks(chulryeokEopeum)
+
+	return g
+}
+
+var emptyRecognitionGraph = newEmptyRecognitionGraph()
+
+func newSkipUnavailableGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("SkipUnavailable")
+	modelJunbiAnDoem := g.Rule(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"ready"}}})
+	oCRIoe := g.Except(비교.NotEquals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"engine"}}}).With(toulmin.InSpec{Name: "target", Value: "paddleocr-vl-1.5"})
+	oCRIoe.Attacks(modelJunbiAnDoem)
+
+	return g
+}
+
+var skipUnavailableGraph = newSkipUnavailableGraph()
+
+func newUnavailableRetryGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("UnavailableRetry")
+	junbiAnDoenOCR := g.Rule(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"ready"}}})
+	oCRPilyoEopeum := g.Except(비교.IsNotTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"required"}}})
+	oCRPilyoEopeum.Attacks(junbiAnDoenOCR)
+
+	return g
+}
+
+var unavailableRetryGraph = newUnavailableRetryGraph()
+
+func newUnreadablePDFGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("UnreadablePDF")
+	pDFAmhoYocheong := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"code"}}}).With(toulmin.InSpec{Name: "target", Value: int64(4)})
+
+	_ = pDFAmhoYocheong
+	return g
+}
+
+var unreadablePDFGraph = newUnreadablePDFGraph()
+
+func newRetryErrorGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("RetryError")
+	jaesidoDaesang := g.Rule(비교.IsIn).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"state"}}}).With(toulmin.InSpec{Name: "list", Value: "failed,partial"})
+
+	_ = jaesidoDaesang
+	return g
+}
+
+var retryErrorGraph = newRetryErrorGraph()
+
+func newReadImageGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("ReadImage")
+	chungbunhanJulSu := g.Rule(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"rows"}}}).With(toulmin.InSpec{Name: "target", Value: toulmin.CtxRef{Path: []string{"expected"}}})
+	dansaekImiji := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"uniform"}}})
+	jeokeunGeuljulMyeonjeok := g.Except(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"area"}}}).With(toulmin.InSpec{Name: "target", Value: int64(100)})
+	eoduunBaegyeong := g.Except(비교.IsLessThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"bright"}}}).With(toulmin.InSpec{Name: "target", Value: int64(4001)})
+	dansaekImiji.Attacks(chungbunhanJulSu)
+	jeokeunGeuljulMyeonjeok.Attacks(chungbunhanJulSu)
+	eoduunBaegyeong.Attacks(chungbunhanJulSu)
+
+	return g
+}
+
+var readImageGraph = newReadImageGraph()
+
+func newRawImageGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("RawImage")
+	seonbyeolHaeje := g.Rule(비교.Equals).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"minimum"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	dansaekImiji := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"uniform"}}})
+	dansaekImiji.Attacks(seonbyeolHaeje)
+
+	return g
+}
+
+var rawImageGraph = newRawImageGraph()
+
+func newDetectImageGraph() *toulmin.Graph {
+	g := toulmin.NewGraph("DetectImage")
+	seonbyeolSayong := g.Rule(비교.IsGreaterThan).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"minimum"}}}).With(toulmin.InSpec{Name: "target", Value: int64(0)})
+	dansaekImiji := g.Except(비교.IsTrue).With(toulmin.InSpec{Name: "value", Value: toulmin.CtxRef{Path: []string{"uniform"}}})
+	dansaekImiji.Attacks(seonbyeolSayong)
+
+	return g
+}
+
+var detectImageGraph = newDetectImageGraph()

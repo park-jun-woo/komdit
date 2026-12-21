@@ -11,6 +11,7 @@ import (
 )
 
 type record struct {
+	skip, retried, unchanged                           bool
 	id                                                 int64
 	path, key, digest, state, reason, modified, engine string
 }

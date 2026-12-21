@@ -1,13 +1,17 @@
 package index
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 )
@@ -252,5 +256,87 @@ func TestPDFFallbackWarning(t *testing.T) {
 		if err != nil || i < 2 && (body != "fallback" || r.reason == "") || i == 2 && (body != "full" || r.reason != "") {
 			t.Fatalf("pass=%d body=%q reason=%q err=%v", i, body, r.reason, err)
 		}
+	}
+}
+
+type answerBuffer struct{ bytes.Buffer }
+
+func (*answerBuffer) Close() error { return nil }
+
+func TestWorkerPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		ask, facts, want string
+		strict           bool
+	}{
+		{"image", "{\"rows\":3,\"area\":100,\"expected\":2,\"uniform\":false,\"bright\":4001}", "ocr", false},
+		{"image", "{\"rows\":2,\"area\":100,\"expected\":2,\"uniform\":false,\"bright\":4001}", "", false},
+		{"image", "{\"rows\":3,\"area\":99,\"expected\":2,\"uniform\":false,\"bright\":4001}", "", false},
+		{"page", jsonFacts(1, true), "ocr", false},
+		{"page", jsonFacts(80, true), "", false},
+		{"page", jsonFacts(3, false), "", false},
+		{"page", jsonFacts(0, false), "ocr", false},
+		{"page", `{"chars":0,"raster":true,"white":true}`, "", false},
+		{"recover", recoveryFacts("TruncatedOutput", 4, 2, true), "single", false},
+		{"recover", recoveryFacts("OutOfMemoryError", 4, 2, true), "batch", false},
+		{"recover", recoveryFacts("OutOfMemoryError", 4, 2, true), "stop", true},
+		{"recover", recoveryFacts("OutOfMemoryError", 1, 2, true), "resolution", false},
+		{"recover", recoveryFacts("TruncatedOutput", 1, 2, true), "resolution", false},
+		{"recover", recoveryFacts("TruncatedOutput", 1, 2, false), "split", false},
+		{"recover", recoveryFacts("TruncatedOutput", 1, 0, false), "", false},
+	} {
+		req := fmt.Sprintf("{\"ask\":%q,\"facts\":%s}\n{\"done\":true}\n", tc.ask, tc.facts)
+		out := new(answerBuffer)
+		w := ocrWorker{mode: batchMode{strict: tc.strict}, input: out, output: json.NewDecoder(strings.NewReader(req))}
+		msg, err := w.read()
+		if err != nil || !msg.Done || out.String() != fmt.Sprintf("%q\n", tc.want) {
+			t.Errorf("%s got %q err=%v", req, out.String(), err)
+		}
+	}
+}
+func jsonFacts(chars int, raster bool) string {
+	return fmt.Sprintf("{\"chars\":%d,\"raster\":%t,\"white\":false}", chars, raster)
+}
+func recoveryFacts(cause string, count, depth int, smaller bool) string {
+	return fmt.Sprintf("{\"cause\":%q,\"count\":%d,\"depth\":%d,\"smaller\":%t,\"pixels\":600000}", cause, count, 2-depth, smaller)
+}
+
+func TestEvidence(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if body, e := cleanBody("test", "\x00성\x00공"); body != "성공" || e != nil {
+		t.Fatal(body, e)
+	}
+	if _, e := cleanBody("test", "\x00"); e == nil {
+		t.Fatal("empty")
+	}
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	part, _ := z.CreateHeader(&zip.FileHeader{Name: "word/document.xml", Method: zip.Store})
+	io.WriteString(part, "document-body")
+	z.Close()
+	damaged := strings.Replace(b.String(), "document-body", "document-BODY", 1)
+	encrypted := bytes.Clone(b.Bytes())
+	encrypted[bytes.Index(encrypted, []byte("PK\x01\x02"))+8] |= 1
+	for _, tc := range []struct{ raw, want string }{
+		{"", "빈 파일"}, {"%PDF-1.7\n", "확장자 불일치"}, {"unknown", ""}, {"PK\x03\x04", ""},
+		{damaged, "손상"}, {string(encrypted), "암호화"},
+	} {
+		if err := os.WriteFile("sample.docx", []byte(tc.raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got := sourceIssue("sample.docx")
+		if tc.want == "" && got != "" || tc.want != "" && (!strings.HasPrefix(got, "PERMANENT:") || !strings.Contains(got, tc.want)) {
+			t.Errorf("got %q want %q", got, tc.want)
+		}
+	}
+}
+
+func TestSkipOnlyIdenticalPermanent(t *testing.T) {
+	for _, tc := range []struct{ changed, moved, manual, want bool }{{false, false, false, true}, {true, false, false, false}, {false, true, false, false}, {false, false, true, false}} {
+		if got := verdict(skipPermanentGraph, "permanent", true, "changed", tc.changed, "moved", tc.moved, "manual", tc.manual); got != tc.want {
+			t.Fatal(tc)
+		}
+	}
+	if !verdict(partialResultGraph, "warning", true, "chars", int64(3)) || verdict(recoveredResultGraph, "warning", true, "retried", true, "chars", int64(3)) {
+		t.Fatal("partial treated as success")
 	}
 }

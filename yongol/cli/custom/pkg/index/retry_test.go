@@ -57,7 +57,7 @@ func TestRetryOnly(t *testing.T) {
 	if calls != 2 {
 		t.Fatal(calls)
 	}
-	for i, want := range []string{"active", "active", "active", "failed", "failed", "failed", "empty"} {
+	for i, want := range []string{"recovered", "recovered", "active", "failed", "failed", "failed", "empty"} {
 		var got string
 		must(db.QueryRow("SELECT state FROM files ORDER BY id LIMIT 1 OFFSET ?", i).Scan(&got))
 		if got != want {
