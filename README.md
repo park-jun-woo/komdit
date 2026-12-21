@@ -1,6 +1,6 @@
 # Komdit (코메딧)
 
-![버전](https://img.shields.io/badge/version-v0.1.0-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![버전](https://img.shields.io/badge/version-v0.1.1-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
