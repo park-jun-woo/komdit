@@ -357,8 +357,6 @@ def pdf_request(request, send):
                     number = index + 1
                     if number in skip:
                         continue
-                    if request["batch"] == 1:
-                        send({"number": number, "started": True})
                     try:
                         source, value = page_text(doc, index, converter)
                     except Exception as exc:

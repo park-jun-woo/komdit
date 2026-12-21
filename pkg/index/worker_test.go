@@ -12,24 +12,26 @@ import (
 	"time"
 )
 
-func TestOCRDeadline(t *testing.T) {
+func TestDelayedImageReply(t *testing.T) {
 	if os.Getenv("KOMDIT_TEST_SLEEP") == "1" {
-		time.Sleep(time.Minute)
+		time.Sleep(200 * time.Millisecond)
+		fmt.Println(`{"page":"image"}`)
+		fmt.Println(`{"done":true}`)
 		return
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestOCRDeadline$")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestDelayedImageReply$")
 	cmd.Env = append(os.Environ(), "KOMDIT_TEST_SLEEP=1")
-	out, e := cmd.StdoutPipe()
-	if e != nil {
-		t.Fatal(e)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if e = cmd.Start(); e != nil {
-		t.Fatal(e)
+	if err = cmd.Start(); err != nil {
+		t.Fatal(err)
 	}
-	w := ocrWorker{cmd: cmd, output: json.NewDecoder(out)}
+	w := ocrWorker{cmd: cmd, output: json.NewDecoder(out), pending: []string{"file.png"}}
 	defer cmd.Wait()
-	if _, e = w.read(100 * time.Millisecond); !errors.Is(e, context.DeadlineExceeded) {
-		t.Fatal(e)
+	if body, err := w.next("file.png"); err != nil || body != "image" {
+		t.Fatal(body, err)
 	}
 }
 

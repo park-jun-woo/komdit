@@ -88,26 +88,18 @@ func killOCR(cmd *exec.Cmd) {
 }
 
 type ocrReply struct {
-	Started bool
-	Count   int
-	Number  int
-	Failed  string
-	Retry   bool
-	Page    *string
-	Done    bool
-	Error   string
+	Count  int
+	Number int
+	Failed string
+	Retry  bool
+	Page   *string
+	Done   bool
+	Error  string
 }
 
-func (w *ocrWorker) read(timeout time.Duration) (ocrReply, error) {
+func (w *ocrWorker) read() (ocrReply, error) {
 	var reply ocrReply
-	done := make(chan struct{})
-	cmd := w.cmd
-	timer := time.AfterFunc(timeout, func() { killOCR(cmd); close(done) })
 	err := w.output.Decode(&reply)
-	if !timer.Stop() {
-		<-done
-		return reply, context.DeadlineExceeded
-	}
 	return reply, err
 }
 
@@ -140,9 +132,9 @@ func (w *ocrWorker) next(path string) (string, error) {
 	}
 	w.pending = w.pending[1:]
 	var body strings.Builder
-	deadline := time.Now().Add(15 * time.Minute)
+
 	for {
-		result, err := w.read(min(150*time.Second, time.Until(deadline)))
+		result, err := w.read()
 		if err != nil {
 			w.stop()
 			return "", fmt.Errorf("OCR page %w", err)

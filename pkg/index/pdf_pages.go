@@ -1,7 +1,6 @@
 package index
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -9,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // The main transaction may be rolled back while this file is in flight.
@@ -28,7 +26,6 @@ func openPDFPages() (*sql.DB, error) {
 }
 
 type pdfProgress struct {
-	active            int
 	path, key, digest string
 	count             int
 	pages             map[int]string
@@ -57,45 +54,22 @@ func resumePDF(db *sql.DB, r *record) (*pdfProgress, error) {
 	return p, rows.Err()
 }
 
-func (w *ocrWorker) pdf(db *sql.DB, r *record, timeout time.Duration) (string, error) {
-	return w.pdfWithStart(db, r, timeout, w.start)
+func (w *ocrWorker) pdf(db *sql.DB, r *record) (string, error) {
+	return w.pdfWithStart(db, r, w.start)
 }
-func (w *ocrWorker) pdfWithStart(db *sql.DB, r *record, timeout time.Duration, start func() error) (string, error) {
+func (w *ocrWorker) pdfWithStart(db *sql.DB, r *record, start func() error) (string, error) {
 	p, err := resumePDF(db, r)
 	if err != nil {
 		return "", err
 	}
-	batch := w.mode.size()
-
-	deadline := time.Now().Add(15 * time.Minute)
-	for {
-		if w.cmd == nil {
-			if err = start(); err != nil {
-				return "", err
-			}
-		}
-		err = w.pdfPass(db, p, batch, timeout, deadline)
-		if err == nil {
-			break
-		}
-		w.stop()
-		if !errors.Is(err, context.DeadlineExceeded) || time.Now().After(deadline) {
+	if w.cmd == nil {
+		if err = start(); err != nil {
 			return "", err
 		}
-		if batch == 1 {
-			if p.active == 0 {
-				return "", err
-			}
-			p.failed[p.active] = "timeout"
-			fmt.Fprintf(os.Stderr, "WARN: OCR page %d timed out; continuing with later pages\n", p.active)
-			p.active = 0
-			if len(p.pages)+len(p.failed) == p.count {
-				break
-			}
-			continue
-		}
-		fmt.Fprintln(os.Stderr, "WARN: OCR timeout; retrying outstanding PDF pages individually")
-		batch = 1
+	}
+	if err = w.pdfPass(db, p); err != nil {
+		w.stop()
+		return "", err
 	}
 	if len(p.failed) > 0 {
 		return "", fmt.Errorf("OCR failed pages: %v", p.failed)
@@ -114,24 +88,21 @@ func (w *ocrWorker) pdfWithStart(db *sql.DB, r *record, timeout time.Duration, s
 	return cleanBody(paddle, b.String())
 }
 
-func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress, batch int, timeout time.Duration, deadline time.Time) error {
+func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress) error {
 	if len(w.pending) != 0 {
 		return errors.New("pending OCR replies before PDF")
 	}
-	skip := make([]int, 0, len(p.pages)+len(p.failed))
+	skip := make([]int, 0, len(p.pages))
 	for n := range p.pages {
 		skip = append(skip, n)
 	}
-	for n := range p.failed {
-		skip = append(skip, n)
-	}
-	err := json.NewEncoder(w.input).Encode(map[string]any{"path": p.path, "digest": p.digest, "batch": batch, "skip": skip})
+	err := json.NewEncoder(w.input).Encode(map[string]any{"path": p.path, "digest": p.digest, "batch": w.mode.size(), "skip": skip})
 	if err != nil {
 		return err
 	}
 	announced := false
 	for {
-		result, err := w.read(min(timeout, time.Until(deadline)))
+		result, err := w.read()
 		if err != nil {
 			return fmt.Errorf("OCR PDF (%d/%d saved): %w", len(p.pages), p.count, err)
 		}
@@ -142,7 +113,7 @@ func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress, batch int, timeout time.
 			return fmt.Errorf("OCR PDF: %s", result.Error)
 		}
 		if !announced {
-			if result.Count < 1 || p.count > 0 && result.Count != p.count {
+			if result.Count < 1 {
 				return errors.New("invalid PDF page count")
 			}
 			p.count = result.Count
@@ -161,11 +132,6 @@ func (w *ocrWorker) pdfPass(db *sql.DB, p *pdfProgress, batch int, timeout time.
 		if n < 1 || n > p.count || exists || p.failed[n] != "" {
 			return fmt.Errorf("unexpected PDF page %d", n)
 		}
-		if result.Started && batch == 1 {
-			p.active = n
-			continue
-		}
-		p.active = 0
 		if result.Failed != "" {
 			p.failed[n] = result.Failed
 			continue

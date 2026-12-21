@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
@@ -164,7 +163,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 							return "", err
 						}
 					}
-					return worker.pdf(pdfDB, r, 150*time.Second)
+					return worker.pdf(pdfDB, r)
 				}
 				if len(worker.pending) == 0 {
 					window := now[i:]
