@@ -133,10 +133,16 @@ func execute(op string, roots ...string) error {
 		}
 		return rows.Err()
 	}
+	if op == "retry" {
+		return runSelected(db, convert, retryOnly)
+	}
 	return runSync(db, convert)
 }
 
 func runSync(db *sql.DB, fn convertFunc) error {
+	return runSelected(db, fn, syncAvailable)
+}
+func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, func() (*sql.Tx, error)) (int, error, error)) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
@@ -153,7 +159,7 @@ func runSync(db *sql.DB, fn convertFunc) error {
 		tx, err = db.Begin()
 		return tx, err
 	}
-	failures, partial, err := syncAvailable(tx, fn, checkpoint)
+	failures, partial, err := process(tx, fn, checkpoint)
 	if err != nil {
 		return err
 	}

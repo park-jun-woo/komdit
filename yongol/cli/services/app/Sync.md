@@ -10,5 +10,5 @@
 ## tango:업무
 
 - `Sync` 를 한다면
-  1. `색인`.`Sync` 한다
+  1. {retry-only: 맥락["request"]["retry-only"]} 로 `색인`.`Sync` 한다
   2. `응답`.`NoContent` 한다

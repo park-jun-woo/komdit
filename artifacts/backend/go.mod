@@ -1,13 +1,13 @@
 module komdit/generated
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/toulminhq/tangostd/go v0.0.0-20261214132002-879cc78e6bb2
 	github.com/toulminhq/tangoweb/go v0.0.0-00010101000000-000000000000
-	github.com/toulminhq/toulmin/go v0.10.1-0.20261214151855-84f7dc320058
+	github.com/toulminhq/toulmin/go v1.0.0
 	komdit v0.0.0-00010101000000-000000000000
 )
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
@@ -101,10 +102,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 	if retryAt < len(now) {
 		fmt.Printf("deferred=%d\n", len(now)-retryAt)
 	}
-	checkedDetector, imagesReady := false, false
-	var worker ocrWorker
-	defer worker.stop()
-	deleted, failed, converted := 0, 0, 0
+	deleted := 0
 	for _, r := range old {
 		if !used[r.id] {
 			r.state = "deleted"
@@ -112,6 +110,21 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 			now = append(now, r)
 		}
 	}
+	return processFiles(tx, fn, now, checkpoint, ready, lines, retryAt, deleted)
+}
+func processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (*sql.Tx, error), ready bool, lines, retryAt, deleted int) (int, error) {
+	var e error
+	failed, converted := 0, 0
+	checkedDetector, imagesReady := false, false
+	var worker ocrWorker
+	failedConversions := make(syncFailures)
+	var pdfDB *sql.DB
+	defer func() {
+		if pdfDB != nil {
+			pdfDB.Close()
+		}
+	}()
+	defer worker.stop()
 	for i, r := range now {
 		if r.id == 0 {
 			res, e := tx.Exec("INSERT INTO files DEFAULT VALUES")
@@ -132,22 +145,37 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 					imagesReady = lines == 0 || detectorReady()
 					checkedDetector = true
 				}
+				if !imagesReady && r.state == "failed" {
+					failed++
+					fmt.Fprintf(os.Stderr, "WARN: preserving failed image id=%d until image OCR is available\n", r.id)
+					continue
+				}
 				available = imagesReady
 			}
 			convertOne := func(path, engine string) (string, error) {
 				if engine != paddle {
 					return fn(path, engine)
 				}
+				if strings.EqualFold(filepath.Ext(path), ".pdf") {
+					if pdfDB == nil {
+						var err error
+						pdfDB, err = openPDFPages()
+						if err != nil {
+							return "", err
+						}
+					}
+					return worker.pdf(pdfDB, r, 150*time.Second)
+				}
 				if len(worker.pending) == 0 {
 					window := now[i:]
 					if i < retryAt {
 						window = now[i:retryAt]
 					}
-					return worker.request(ocrWindow(tx, window, lines))
+					return worker.request(ocrWindow(tx, failedConversions.window(window, lines), lines))
 				}
 				return worker.next(path)
 			}
-			body, fresh, e = loadBody(tx, r, convertOne, available, lines)
+			body, fresh, e = loadBody(tx, r, failedConversions.wrap(r, lines, convertOne), available, lines)
 			if e != nil {
 				return 0, e
 			}
@@ -155,7 +183,7 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 				converted++
 			}
 			r.state = "active"
-			if body == "" && r.engine == paddle {
+			if body == "" && r.reason == "" {
 				r.state = "empty"
 			}
 			if r.reason != "" && body == "" {
@@ -174,6 +202,11 @@ func applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, chec
 			tx, e = checkpoint()
 			if e != nil {
 				return 0, e
+			}
+			if pdfDB != nil && r.engine == paddle && r.reason == "" && strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+				if _, e = pdfDB.Exec("DELETE FROM pages WHERE key=?", ocrKey(r, lines)); e != nil {
+					return 0, e
+				}
 			}
 			fmt.Printf("saved=%d/%d converted=%d failed=%d\n", i+1, len(now), converted, failed)
 		}
@@ -280,6 +313,10 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 		var body string
 		err := tx.QueryRow("SELECT body FROM cache WHERE key=?", cacheKey).Scan(&body)
 		if err == nil {
+			if imageReferencesOnly(engine, body) {
+				failures = append(failures, errOnlyImages)
+				continue
+			}
 			return body, false, nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -292,8 +329,9 @@ func loadBody(tx *sql.Tx, r *record, fn convertFunc, ready bool, lines int) (str
 			continue
 		}
 		body, err = fn(r.path, engine)
-		if err == nil && engine != paddle && strings.TrimSpace(body) == "" {
-			err = errors.New("empty conversion")
+		err = conversionError(engine, body, err)
+		if err != nil && engine == "go-fast" && strings.EqualFold(filepath.Ext(r.path), ".docx") && blankDOCX(r.path) {
+			body, err = "", nil
 		}
 		if err != nil {
 			if engine == paddle {

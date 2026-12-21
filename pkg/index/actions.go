@@ -10,7 +10,7 @@ var Funcs = tm.Registry{
 	"SourceAdd":    {Fn: SourceAdd, Usage: "in: {source: string}"},
 	"SourceRemove": {Fn: SourceRemove, Usage: "in: {source: string}"},
 	"SourceList":   {Fn: SourceList, Usage: "in: {}"},
-	"Sync":         {Fn: Sync, Usage: "in: {}"},
+	"Sync":         {Fn: Sync, Usage: "in: {retry-only: bool}"},
 	"Watch":        {Fn: Watch, Usage: "in: {}"},
 	"Status":       {Fn: Status, Usage: "in: {}"},
 }
@@ -30,7 +30,16 @@ func Init(c tm.Context, b tm.Backing) error {
 	}
 	return initialize(roots...)
 }
-func Sync(tm.Context, tm.Backing) error      { return run("sync") }
+func Sync(c tm.Context, b tm.Backing) error {
+	retry, err := tm.Arg[bool](c, b, "retry-only")
+	if err != nil {
+		return err
+	}
+	if retry {
+		return run("retry")
+	}
+	return run("sync")
+}
 func Watch(c tm.Context, _ tm.Backing) error { return watch(c) }
 func Status(tm.Context, tm.Backing) error    { return run("status") }
 

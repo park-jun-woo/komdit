@@ -5,6 +5,7 @@ import io
 import json
 import os
 import sys
+from collections import Counter, deque
 from functools import cache
 from pathlib import Path
 
@@ -33,17 +34,38 @@ def load_model():
 
 class NoRepeat:
     """Index each 24-token sequence once during greedy decoding."""
-    def __init__(self):
+    def __init__(self, eos=None):
         self.index = []
         self.previous = []
+        self.eos = eos
+        self.windows = []
+        self.aborted = set()
+        self.finished = set()
+        self.steps = 0
 
     def __call__(self, input_ids, scores):
         first = not self.index
+        self.steps += 1
         tokens = (input_ids if first else input_ids[:, -1:]).tolist()
         for i, row in enumerate(tokens):
             if first:
                 self.index.append({})
                 self.previous.append(())
+                self.windows.append(deque(maxlen=512))
+            elif self.eos is not None:
+                if row[0] == self.eos:
+                    self.finished.add(i)
+                if i in self.finished:
+                    continue
+                window = self.windows[i]
+                window.append(row[0])
+                if len(window) == 512 and self.steps % 128 == 1:
+                    if repetitive(list(window)):
+                        # End only this row. recognize() rejects the synthetic end.
+                        self.aborted.add(i)
+                        scores[i].fill_(-float("inf"))
+                        scores[i, self.eos] = 0
+                        continue
             prefix = self.previous[i]
             for token in row:
                 if len(prefix) == 23:
@@ -54,6 +76,17 @@ class NoRepeat:
             if banned:
                 scores[i, list(banned)] = -float("inf")
         return scores
+
+
+def repetitive(tokens):
+    # Require both halves to collapse, not just one repeated table heading.
+    for part in (tokens[:256], tokens[256:]):
+        if len(set(part)) > 24:
+            return False
+        grams = Counter(zip(part, part[1:], part[2:], part[3:], part[4:]))
+        if max(grams.values(), default=0) < 24:
+            return False
+    return True
 
 
 def recognize(images, limit):
@@ -71,13 +104,14 @@ def recognize(images, limit):
     ).to("cuda")
     x.pop("token_type_ids", None)
     x["pixel_values"] = x["pixel_values"].to(torch.bfloat16)
+    eos = model.generation_config.eos_token_id
+    guard = NoRepeat(eos)
     with torch.inference_mode():
         y = model.generate(**x, do_sample=False, use_cache=True, max_time=105,
-                           max_new_tokens=4100, logits_processor=[NoRepeat()])
+                           max_new_tokens=4100, logits_processor=[guard])
     outputs = []
-    eos = model.generation_config.eos_token_id
     for ids in y[:, x["input_ids"].shape[1]:].tolist():
-        if eos not in ids:
+        if len(outputs) in guard.aborted or eos not in ids:
             outputs.append(None)
         else:
             outputs.append(processor.decode(ids[:ids.index(eos)], skip_special_tokens=True).strip())
@@ -102,22 +136,24 @@ def recover_page(image, notify, remaining):
     parts = split_page(image)
     if not parts:
         return "TruncatedOutput", None
-    notify()
     lines = []
-    for error, text in infer(parts, notify, remaining=remaining):
+    for part in parts:
+        notify()
+        error, text = next(infer([part], notify, remaining=remaining))
         if error or not text:
             return error or "TruncatedOutput", None
         lines.append(text)
     return None, "\n".join(lines)
 
 
-def infer(images, notify, remaining=2):
+def infer(images, notify, remaining=2, limits=None):
     import torch
 
-    limits = [2_100_000, 1_003_520]
-    if sys.platform != "win32":
-        limits.insert(0, 4_200_000)
-    for limit in limits:
+    if limits is None:
+        limits = [2_100_000, 1_003_520]
+        if sys.platform != "win32":
+            limits.insert(0, 4_200_000)
+    for pos, limit in enumerate(limits):
         try:
             results = recognize(images, limit)
         except torch.cuda.OutOfMemoryError:
@@ -131,6 +167,13 @@ def infer(images, notify, remaining=2):
             for image, text in zip(images, results, strict=True):
                 if text is not None:
                     yield None, text
+                elif len(images) > 1:
+                    notify()
+                    yield from infer([image], notify, remaining, limits[pos:])
+                elif pos + 1 < len(limits) and image.width * image.height > 500_000:
+                    notify()
+                    smaller = min(limits[-1], image.width * image.height * 2 // 3)
+                    yield from infer([image], notify, remaining, [smaller])
                 elif remaining > 0:
                     yield recover_page(image, notify, remaining - 1)
                 else:
@@ -281,11 +324,60 @@ def process(paths, send):
             send({"page": f"{title}\n\n{value}\n\n" if value else ""})
 
 
+def pdf_batch(batch, send):
+    images = [value for _, _, value in batch if not isinstance(value, str)]
+    replies = infer(images, lambda: send({"retry": True})) if images else None
+    for number, source, value in batch:
+        if not isinstance(value, str):
+            failure, value = next(replies)
+            if failure:
+                send({"number": number, "failed": failure})
+                continue
+        text = f"## {number}쪽 ({source})\n\n{value}\n\n" if value else ""
+        send({"number": number, "page": text})
+
+
+def pdf_request(request, send):
+    try:
+        skip = set(request["skip"])
+        converter = MarkItDown(enable_plugins=False)
+        with open(request["path"], "rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != request["digest"]:
+                send({"error": "PDF changed before OCR"})
+                return
+            stream.seek(0)
+            with pdf.PdfDocument(stream) as doc:
+                send({"count": len(doc)})
+                batch = []
+                for index in range(len(doc)):
+                    number = index + 1
+                    if number in skip:
+                        continue
+                    if request["batch"] == 1:
+                        send({"number": number, "started": True})
+                    try:
+                        source, value = page_text(doc, index, converter)
+                    except Exception as exc:
+                        send({"number": number, "failed": type(exc).__name__})
+                        continue
+                    batch.append((number, source, value))
+                    if len(batch) == request["batch"]:
+                        pdf_batch(batch, send)
+                        batch.clear()
+                if batch:
+                    pdf_batch(batch, send)
+        send({"done": True})
+    except Exception as exc:
+        send({"error": type(exc).__name__})
+
+
 def serve():
     output = sys.stdout
     sys.stdout = sys.stderr
     for line in sys.stdin:
-        process(json.loads(line), lambda msg: print(json.dumps(msg), file=output, flush=True))
+        request = json.loads(line)
+        handler = pdf_request if isinstance(request, dict) else process
+        handler(request, lambda msg: print(json.dumps(msg), file=output, flush=True))
 
 
 if __name__ == "__main__":

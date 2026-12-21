@@ -87,10 +87,14 @@ func killOCR(cmd *exec.Cmd) {
 }
 
 type ocrReply struct {
-	Retry bool
-	Page  *string
-	Done  bool
-	Error string
+	Started bool
+	Count   int
+	Number  int
+	Failed  string
+	Retry   bool
+	Page    *string
+	Done    bool
+	Error   string
 }
 
 func (w *ocrWorker) read(timeout time.Duration) (ocrReply, error) {

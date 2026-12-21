@@ -9,7 +9,7 @@ import (
 )
 
 func Sync(ctx toulmin.Context, backing toulmin.Backing) error {
-	if err := 색인.Sync(ctx, nil); err != nil {
+	if err := 색인.Sync(ctx, toulmin.Backing{toulmin.InSpec{Name: "retry-only", Value: toulmin.CtxRef{Path: []string{"request", "retry-only"}}}}); err != nil {
 		return err
 	}
 	if err := 응답.NoContent(ctx, nil); err != nil {

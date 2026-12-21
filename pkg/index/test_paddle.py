@@ -88,10 +88,31 @@ class DocumentTest(unittest.TestCase):
             (["top", "bottom"], (None, "top\nbottom")),
             (["", "bottom"], ("TruncatedOutput", None)),
         ]:
-            with patch.object(paddle, "recognize", side_effect=[[None, "other"], parts]) as run:
+            replies = [[None, "other"], [None], [parts[0]], [parts[1]]]
+            with patch.object(paddle, "recognize", side_effect=replies) as run:
                 out = list(paddle.infer([page, page], lambda: None))
                 self.assertEqual(out, [expected, (None, "other")])
-                self.assertEqual(run.call_count, 2)
+                self.assertEqual(run.call_count, 4 if parts[0] else 3)
+
+    def test_isolate_before_lowering_resolution(self):
+        page = Image.new("L", (1600, 2000))
+        replies = [["first", None], [None], ["last"]]
+        with patch.object(paddle, "recognize", side_effect=replies) as run:
+            result = list(paddle.infer([page, page], lambda: None))
+        self.assertEqual(result, [(None, "first"), (None, "last")])
+        calls = [c.args for c in run.call_args_list]
+        self.assertEqual([len(c[0]) for c in calls], [2, 1, 1])
+        self.assertEqual(calls[0][1], calls[1][1])
+        self.assertEqual(calls[2], ([page], 1_003_520))
+
+    def test_loop_guard_is_per_row(self):
+        import torch
+        guard = paddle.NoRepeat(99)
+        for i in range(513):
+            scores = guard(torch.tensor([[i % 3], [i % 61], [99 if i == 1 else 0]]), torch.zeros(3, 100))
+        self.assertEqual(guard.aborted, {0})
+        self.assertEqual(scores[0].argmax().item(), 99)
+        self.assertFalse(paddle.repetitive(([1, 2, 3, 4, 5] * 52)[:256] + list(range(256))))
 
     def test_only_truncated_half_is_split_again(self):
         page = Image.new("RGB", (300, 500), "white")
@@ -99,7 +120,28 @@ class DocumentTest(unittest.TestCase):
             (["a", "b"], (None, "first\na\nb")),
             (["a", None], ("TruncatedOutput", None)),
         ]:
-            with patch.object(paddle, "recognize", side_effect=[[None], ["first", None], last]) as run:
+            with patch.object(paddle, "recognize", side_effect=[[None], ["first"], [None], [last[0]], [last[1]]]) as run:
                 self.assertEqual(list(paddle.infer([page], lambda: None)), [expected])
-                self.assertEqual(run.call_count, 3)
-                self.assertEqual(sum(im.height for im in run.call_args.args[0]), 250)
+                self.assertEqual(run.call_count, 5)
+                self.assertEqual(sum(c.args[0][0].height for c in run.call_args_list[-2:]), 250)
+
+    def test_pdf_completed_and_failed_pages(self):
+        import tempfile
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            path = paddle.Path(tmp) / "local.pdf"
+            with paddle.pdf.PdfDocument.new() as doc:
+                for _ in range(4):
+                    doc.new_page(100, 100).close()
+                doc.save(path)
+            request = dict(path=str(path), digest=hashlib.sha256(path.read_bytes()).hexdigest(),
+                           batch=4, skip=[2])
+            sent = []
+            with patch.object(paddle, "page_text", side_effect=[
+                ("MarkItDown", "one"), ("OCR", object()), ("", "")
+            ]) as render, patch.object(paddle, "infer", return_value=iter([("TruncatedOutput", None)])):
+                paddle.pdf_request(request, sent.append)
+            self.assertEqual([call.args[1] for call in render.call_args_list], [0, 2, 3])
+            self.assertEqual(sent, [{"count": 4}, {"number": 1, "page": "## 1쪽 (MarkItDown)\n\none\n\n"},
+                                    {"number": 3, "failed": "TruncatedOutput"},
+                                    {"number": 4, "page": ""}, {"done": True}])

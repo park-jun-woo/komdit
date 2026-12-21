@@ -358,13 +358,23 @@ func run() int {
 			cmd: &cobra.Command{
 				Use:     "sync",
 				Short:   "문서 변경 사항을 반영한다.",
-				Long:    "원본 해시를 확인하고 docs의 검색용 사본을 갱신합니다.\n중단 후 같은 작업 폴더와 설정에서 komdit sync를 다시 실행하세요.\n저장한 결과는 재사용합니다. deferred는 원본이 그대로인 실패 파일과\nOCR 결과가 없는 기존 PDF를 새 문서 뒤로 미룬 건수입니다.\nOCR 출력이 잘리면 잘린 영역만 최대 두 단계로 나눠 다시 읽습니다.\n\n선택 사항 · 로컬 OCR (PowerShell)\n  $env:KOMDIT_PADDLE_MODEL = 'C:\\Models\\PaddleOCR-VL-1.5'\n  $env:KOMDIT_OCR_MIN_LINES = '3'\n  komdit sync\n  komdit status\n\nOCR은 기본으로 꺼져 있습니다. 모델 경로를 지정하면 모든 원본 폴더에 적용됩니다.\n스캔 PDF는 텍스트가 없는 쪽만 OCR합니다. 독립 이미지는 기본 3줄부터\n문서 형태를 검사합니다. 4는 3줄까지 제외하며 0은 이미지 선별을 끕니다.\nGPU와 Python 환경, 이미지 검출기 설치는 README를 참고하세요.\nWARN이 표시되면 OCR 생략 여부를 확인하세요. 실패 목록은 komdit status로 봅니다.",
+				Long:    "원본 해시를 확인하고 docs의 검색용 사본을 갱신합니다.\n중단 후 같은 작업 폴더와 설정에서 komdit sync를 다시 실행하세요.\n저장한 결과는 재사용합니다. deferred는 원본이 그대로인 실패 파일과\nOCR 결과가 없는 기존 PDF를 새 문서 뒤로 미룬 건수입니다.\nkomdit sync --retry-only 는 status에 나온 실패·경고 파일만 재시도합니다.\n새 파일과 정상 파일은 검사하지 않습니다. 이동·변경된 원본은 일반 sync로 반영하세요.\nOCR 재시도에는 기존 모델 설정이 필요합니다. PDF는 저장된 쪽을 건너뛰며,\n쪽별 기록이 없는 이전 버전의 PDF는 처음부터 확인합니다.\n출력이 잘리면 단독 처리와 해상도 조정을 먼저 시도하고 마지막에 최대 두 단계로 나눕니다.\n\n선택 사항 · 로컬 OCR (PowerShell)\n  $env:KOMDIT_PADDLE_MODEL = 'C:\\Models\\PaddleOCR-VL-1.5'\n  $env:KOMDIT_OCR_MIN_LINES = '3'\n  komdit sync\n  komdit status\n\nOCR은 기본으로 꺼져 있습니다. 모델 경로를 지정하면 모든 원본 폴더에 적용됩니다.\n스캔 PDF는 텍스트가 없는 쪽만 OCR합니다. 독립 이미지는 기본 3줄부터\n문서 형태를 검사합니다. 4는 3줄까지 제외하며 0은 이미지 선별을 끕니다.\nGPU와 Python 환경, 이미지 검출기 설치는 README를 참고하세요.\nWARN이 표시되면 OCR 생략 여부를 확인하세요. 실패 목록은 komdit status로 봅니다.",
 				Hidden:  false,
 				Aliases: []string(nil),
 			},
-			args:  []input{},
-			flags: []input{},
-			flow:  flowInit.Sync, tx: false,
+			args: []input{},
+			flags: []input{
+				{
+					name: "retry-only", kind: "boolean",
+					required: false, many: false, hidden: false,
+					minimum: 0, maximum: 0,
+					choices: []string{},
+
+					usage: "색인에 기록된 실패 및 경고 파일만 다시 처리한다.",
+					env:   []string{},
+				},
+			},
+			flow: flowInit.Sync, tx: false,
 			exits: []exitCode{},
 		},
 		{
