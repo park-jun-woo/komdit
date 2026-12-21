@@ -15,6 +15,10 @@ func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*
 	if err != nil {
 		return 0, nil, err
 	}
+	rules, err := workspaceRules()
+	if err != nil {
+		return 0, nil, err
+	}
 	rows, err := tx.Query("SELECT id,path,digest,state,reason FROM files WHERE state IN ('failed','partial') OR (state='active' AND reason!='') ORDER BY id")
 	if err != nil {
 		return 0, nil, err
@@ -26,7 +30,9 @@ func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*
 		if err = rows.Scan(&r.id, &r.path, &r.digest, &r.state, &r.reason); err != nil {
 			return 0, nil, err
 		}
-		targets = append(targets, r)
+		if !excludedPath(roots, r.path, rules) {
+			targets = append(targets, r)
+		}
 	}
 	if err = rows.Err(); err != nil {
 		return 0, nil, err

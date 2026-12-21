@@ -1,6 +1,6 @@
 # Komdit (코메딧)
 
-![버전](https://img.shields.io/badge/version-v0.1.1-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![버전](https://img.shields.io/badge/version-v0.1.2-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
@@ -27,6 +27,7 @@ Komdit이 맡는 일은 **변환과 변경 추적**입니다. 검색은 PowerShe
 | 현재 버전의 사용법 보기 | `komdit --help`, `komdit help sync`, `komdit help source` |
 | 원본은 그대로 두고 별도 폴더에서 시작 | 빈 작업 폴더에서 `komdit init --source 'D:\자료'` 후 `komdit sync` |
 | 기존 색인 이어서 처리 | 기존 `.komdit` 폴더가 있는 작업 위치에서 이전 설정으로 `komdit sync` |
+| 확장자·파일·폴더 제외 | 작업 폴더의 [`.kmdignore`](#검색에서-파일-제외하기)에 패턴을 적고 `komdit sync` 실행 |
 | 원본 추가·제외 | `komdit source list`로 확인 후 `komdit source add 'D:\계약'` 또는 `komdit source remove 'D:\계약'` |
 | 문서 변경 감시 | `komdit watch` 실행, 종료는 Ctrl+C |
 | 누락 원인 확인 | `komdit status`와 동기화 중 표시된 `WARN` 확인 |
@@ -292,6 +293,27 @@ Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
 > 이 폴더 안에서만 읽고 파일 변경이나 외부 검색은 하지 마.
 
 검색 결과가 없을 때는 먼저 `komdit status`를 확인하세요. 변환에 실패한 문서는 `docs`에서 찾을 수 없습니다.
+
+## 검색에서 파일 제외하기
+
+엑셀을 별도 도구로 관리한다면 `docs`와 `.komdit`이 있는 **작업 폴더**에 UTF-8 텍스트 파일 `.kmdignore`를 만드세요. 파일이 없으면 기존처럼 모든 지원 형식을 검사합니다.
+
+```gitignore
+# 모든 원본 폴더에서 엑셀 제외
+*.xls
+*.xlsx
+*.xlsm
+# 이 이름의 파일은 다시 포함
+!공개용.xlsx
+# 모든 깊이의 백업 폴더 제외
+백업/
+# 각 원본 폴더 바로 아래의 임시 폴더만 제외
+/임시/
+```
+
+Filefunc의 `.ffignore` 패턴을 사용하며 대소문자를 구분하지 않습니다. 각 관리 폴더 기준으로 경로를 적고 Windows에서도 구분자는 `/`를 씁니다. `*`는 한 경로 요소 안에서, `**`는 여러 단계에 걸쳐 일치합니다. 마지막으로 일치한 규칙이 우선합니다. 제외한 폴더 안에는 들어가지 않으므로 예외를 두려면 폴더 자체 대신 `백업/*`처럼 내용만 제외하세요.
+
+`komdit sync` 또는 다음 `watch` 주기에 적용합니다. 제외한 파일은 해시 계산과 변환 전에 건너뜁니다. 원본은 유지하고 기존 MD는 `.komdit/inactive/`에 보관합니다. 규칙을 풀고 다시 동기화하면 원본을 확인해 `docs/`에 다시 게시합니다. 기존 캐시와 비활성 사본은 남을 수 있습니다. `sync --retry-only`는 제외 대상을 건너뛰며 기존 MD의 이동과 복원은 전체 동기화에서 처리합니다.
 
 ## 원본이 바뀌면
 

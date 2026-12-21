@@ -21,11 +21,15 @@ func (mode batchMode) syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func(
 	if e != nil {
 		return 0, nil, e
 	}
+	rules, e := workspaceRules()
+	if e != nil {
+		return 0, nil, e
+	}
 	var now []*record
 	var offline []string
 	var partial error
 	for _, root := range roots {
-		batch, err := scan(root)
+		batch, err := scan(root, rules)
 		if err != nil {
 			offline = append(offline, root)
 			partial = errors.Join(partial, fmt.Errorf("source %q skipped: %w", root, err))
@@ -33,7 +37,7 @@ func (mode batchMode) syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func(
 		}
 		now = append(now, batch...)
 	}
-	n, e := mode.applyScan(tx, fn, now, offline, checkpoint)
+	n, e := mode.applyScan(tx, fn, now, offline, roots, rules, checkpoint)
 	return n, partial, e
 }
 
@@ -80,7 +84,7 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 	return len(first), nil
 }
 
-func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline []string, checkpoint func() (*sql.Tx, error)) (int, error) {
+func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline, roots []string, rules []ignoreRule, checkpoint func() (*sql.Tx, error)) (int, error) {
 	rows, e := tx.Query("SELECT id,path,identity,digest,state,coalesce(reason,'') FROM files WHERE state!='deleted'")
 	if e != nil {
 		return 0, e
@@ -98,6 +102,25 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 	if e = rows.Err(); e != nil {
 		return 0, e
 	}
+	// Keep excluded IDs available for restoration, but never match them to duplicates.
+	candidates := old[:0]
+	for _, prior := range old {
+		if !excludedPath(roots, prior.path, rules) {
+			candidates = append(candidates, prior)
+			continue
+		}
+		if prior.state == "excluded" {
+			continue
+		}
+		prior.state = "excluded"
+		if e = publish(prior, ""); e != nil {
+			return 0, e
+		}
+		if _, e = tx.Exec("UPDATE files SET state='excluded',reason='' WHERE id=?", prior.id); e != nil {
+			return 0, e
+		}
+	}
+	old = candidates
 	used := match(old, now)
 	enabled := os.Getenv("KOMDIT_OCR_MODEL") != ""
 	lines, err := minOCRLines()

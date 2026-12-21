@@ -32,7 +32,37 @@ func inspect(path string) (*record, error) {
 	}
 	return &record{path: path, key: identity(f), digest: fmt.Sprintf("%x", h.Sum(nil)), modified: s.ModTime().UTC().Format("2006-01-02T15:04:05.999999999Z")}, nil
 }
-func scan(root string) ([]*record, error) {
+func workspaceRules() ([]ignoreRule, error) {
+	lines, err := readIgnorePatterns(".kmdignore")
+	if err != nil {
+		return nil, err
+	}
+	return compileIgnorePatterns(lines), nil
+}
+
+// Replay directory pruning when checking a stored path outside WalkDir.
+func excludedPath(roots []string, path string, rules []ignoreRule) bool {
+	if len(rules) == 0 {
+		return false
+	}
+	for _, root := range roots {
+		if !containsPath(root, path) {
+			continue
+		}
+		if isIgnored(root, path, false, rules) {
+			return true
+		}
+		for dir := filepath.Dir(path); dir != root && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if isIgnored(root, dir, true, rules) {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+func scan(root string, rules []ignoreRule) ([]*record, error) {
 	var list []*record
 	info, e := os.Lstat(root)
 	if e != nil {
@@ -46,12 +76,12 @@ func scan(root string) ([]*record, error) {
 			return e
 		}
 		if d.IsDir() {
-			if (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), ".git") {
+			if isIgnored(root, p, true, rules) || (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), ".git") {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || !supported(p) || strings.HasPrefix(d.Name(), "~$") {
+		if !d.Type().IsRegular() || isIgnored(root, p, false, rules) || !supported(p) || strings.HasPrefix(d.Name(), "~$") {
 			return nil
 		}
 		r, e := inspect(p)
