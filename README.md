@@ -158,6 +158,7 @@ active=1 converted=1 failed=0 partial=0 deleted=0 elapsed=350ms
 | 표시 | 의미와 확인할 사항 |
 |---|---|
 | `active` | `sync` 마지막 요약에는 빈 결과도 포함됩니다. `status`에서는 일반 변환 성공 건수입니다. |
+| `skipped` | 변환 전에 제외했습니다. `komdit status`에서 파일별 사유를 확인하세요. |
 | `empty` | 이미지 선별에서 제외되었거나 OCR 본문이 없습니다. 누락된 사진은 최소 글줄 설정을 낮춰 확인하세요. |
 | `failed` | `komdit status`로 파일 경로와 사유를 확인하고 원인을 해결한 뒤 `komdit sync`를 다시 실행하세요. |
 | `deleted` | 원본이 사라졌거나 추적을 중단한 항목입니다. 기존 사본은 `.komdit/inactive`에서 확인하세요. |
@@ -167,7 +168,9 @@ active=1 converted=1 failed=0 partial=0 deleted=0 elapsed=350ms
 
 file은 현재 파일 순번, pages는 이전 실행에서 저장한 쪽을 포함한 진행 상황입니다. elapsed는 이번 실행에서 파일 처리 단계 또는 해당 PDF 처리에 걸린 시간입니다.
 
-NUL을 제거한 나머지 본문을 보존하고 본문 누락과 빈 결과를 구분합니다. PERMANENT는 0바이트 파일, 확인된 형식 불일치, ZIP 본문 CRC 손상, 암호화한 ZIP 항목 또는 PDF 암호 요청입니다. 불명확한 오류는 다시 시도합니다. 경로와 해시가 같으면 PERMANENT는 자동 재시도를 생략합니다. 수정된 원본은 일반 sync로 반영하세요. --retry-only는 같은 원본도 다시 검사합니다.
+0바이트, ASCII 공백·줄바꿈·탭·NUL만 있는 파일과 Excel 잠금 파일을 변환 전에 제외합니다. XLS/XLSX 잠금 파일은 165바이트 안에 CP949와 UTF-16LE 이름, 길이, 패딩이 모두 일치해야 합니다. 파일명이나 크기만으로 제외하지 않습니다. 사용자명은 추출해 기록하지 않습니다. 원본 경로와 제외 사유는 로컬 색인에 남습니다. `--retry-only`는 skipped를 건드리지 않으며 일반 `sync`에서 변경된 내용을 검사합니다. ZIP 구조나 PDF 끝 표식이 불완전해도 변환을 시도하고 경고를 남깁니다.
+
+NUL을 제거한 나머지 본문을 보존하고 본문 누락과 빈 결과를 구분합니다. PERMANENT는 확인된 형식 불일치, ZIP 본문 CRC 손상, 암호화한 ZIP 항목 또는 PDF 암호 요청입니다. 불명확한 오류는 다시 시도합니다. 경로와 해시가 같으면 PERMANENT는 자동 재시도를 생략합니다. 수정된 원본은 일반 sync로 반영하세요. --retry-only는 같은 원본도 다시 검사합니다.
 
 recovered는 복구 성공, partial은 일부만 검색 가능, failed는 최종 실패입니다. partial 또는 failed가 남으면 오류로 종료합니다. status에서 사유를 확인하세요.
 
@@ -321,7 +324,7 @@ Filefunc의 `.ffignore` 패턴을 사용하며 대소문자를 구분하지 않�
 |---|---|
 | `komdit init` | 현재 폴더에 검색용 사본과 동기화 기록을 저장할 공간을 만듭니다. |
 | `komdit sync` | 하위 폴더를 한 번 읽고 추가·수정·이동·삭제를 반영합니다. |
-| `komdit status` | 마지막으로 기록한 상태별 건수와 실패 내역을 표시합니다. |
+| `komdit status` | 마지막으로 기록한 상태별 건수와 제외·실패 사유을 표시합니다. |
 | `komdit watch` | 즉시 동기화한 뒤 매번 작업이 끝나면 30초 기다렸다가 반복합니다. Ctrl+C로 종료합니다. |
 
 예를 들어 `공고\첨부.txt`를 `공고\신청.txt`로 바꾼 뒤 다시 동기화하면, 같은 파일로 추적된 경우 `docs\000001.md`의 번호는 그대로이고 `filename`과 `source`가 바뀝니다. 내용이 같아 캐시를 재사용하면 `converted=0`으로 표시됩니다.
@@ -369,7 +372,7 @@ yongl check yongol
 yongl gen yongol artifacts
 cp yongol/cli/custom/pkg/index/*.py artifacts/backend/pkg/index/
 cd artifacts/backend
-go mod edit $(awk '/go-fast-docs|golang.org\/x\/sys |modernc.org\// {print "-require=" $1 "@" $2}' ../../go.mod)
+go mod edit $(awk '/go-fast-docs|golang.org\/x\/(sys|text) |modernc.org\// {print "-require=" $1 "@" $2}' ../../go.mod)
 go mod tidy
 go test ./...
 go vet ./...

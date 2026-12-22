@@ -55,7 +55,7 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 		retry := false
 		if prior != nil {
 			changed := prior.digest != r.digest
-			r.skip = verdict(skipPermanentGraph, "permanent", strings.HasPrefix(prior.reason, "PERMANENT: "), "changed", changed, "moved", prior.path != r.path, "manual", false)
+			r.skip = verdict(skipPermanentGraph, "permanent", strings.HasPrefix(prior.reason, "PERMANENT: ") && prior.reason != "PERMANENT: 빈 파일 (0 bytes)", "changed", changed, "moved", prior.path != r.path, "manual", false)
 			if r.skip {
 				r.reason = prior.reason
 				r.unchanged = true
@@ -151,7 +151,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 	for _, r := range now {
 		if !r.skip && r.state != "deleted" {
 			r.reason = sourceIssue(r.path)
-			r.skip = r.reason != ""
+			r.skip = r.reason != "" && !strings.HasPrefix(r.reason, "WARN: ")
 		}
 	}
 	var captions map[string]captionResult
@@ -166,7 +166,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			return 0, e
 		}
 	}
-	failed, converted, partial := 0, 0, 0
+	failed, converted, partial, skipped := 0, 0, 0, 0
 	checkedDetector, imagesReady := false, false
 	worker := ocrWorker{mode: mode}
 	failedConversions := make(syncFailures)
@@ -190,7 +190,11 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 				return 0, e
 			}
 		}
-		if r.skip {
+		if r.skip && strings.HasPrefix(r.reason, "SKIP: ") {
+			skipped++
+			r.state = "skipped"
+			fmt.Fprintf(os.Stderr, "skipped id=%d %s\n", r.id, r.reason)
+		} else if r.skip {
 			failed++
 			if r.unchanged {
 				fmt.Fprintf(os.Stderr, "skipped id=%d %s\n", r.id, r.reason)
@@ -239,6 +243,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 				}
 				return worker.next(path)
 			}
+			preflight := r.reason
 			body, fresh, e = loadBody(tx, r, failedConversions.wrap(r, lines, convertOne), available, lines)
 			if errors.Is(e, errParallelOOM) && checkpoint != nil {
 				reason := "WARN: OCR OutOfMemoryError (VRAM 부족): " + e.Error()
@@ -253,6 +258,9 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			}
 			if e != nil {
 				return 0, e
+			}
+			if preflight != "" {
+				r.reason = strings.TrimSpace(preflight + " " + r.reason)
 			}
 			if captions != nil && imageFile(r.path) {
 				description := captions[r.digest]
@@ -269,6 +277,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			switch {
 			case verdict(discardBlankGraph, facts...):
 				r.state = "empty"
+				r.reason = "SKIP: 선별 제외 또는 변환 결과 본문 없음"
 			case verdict(partialResultGraph, facts...):
 				r.state = "partial"
 				partial++
@@ -301,7 +310,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			fmt.Printf("saved=%d/%d converted=%d failed=%d\n", i+1, len(now), converted, failed)
 		}
 	}
-	fmt.Printf("active=%d converted=%d failed=%d partial=%d deleted=%d elapsed=%s\n", len(now)-deleted-failed-partial, converted, failed, partial, deleted, time.Since(started).Round(time.Millisecond))
+	fmt.Printf("active=%d converted=%d failed=%d partial=%d deleted=%d skipped=%d elapsed=%s\n", len(now)-deleted-failed-partial-skipped, converted, failed, partial, deleted, skipped, time.Since(started).Round(time.Millisecond))
 	return failed + partial, nil
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }

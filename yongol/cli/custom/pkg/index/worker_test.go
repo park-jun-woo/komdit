@@ -317,14 +317,14 @@ func TestEvidence(t *testing.T) {
 	encrypted := bytes.Clone(b.Bytes())
 	encrypted[bytes.Index(encrypted, []byte("PK\x01\x02"))+8] |= 1
 	for _, tc := range []struct{ raw, want string }{
-		{"", "빈 파일"}, {"%PDF-1.7\n", "확장자 불일치"}, {"unknown", ""}, {"PK\x03\x04", ""},
+		{"", "빈 파일"}, {"%PDF-1.7\n", "확장자 불일치"}, {"unknown", ""}, {"PK\x03\x04", "손상 의심"},
 		{damaged, "손상"}, {string(encrypted), "암호화"},
 	} {
 		if err := os.WriteFile("sample.docx", []byte(tc.raw), 0600); err != nil {
 			t.Fatal(err)
 		}
 		got := sourceIssue("sample.docx")
-		if tc.want == "" && got != "" || tc.want != "" && (!strings.HasPrefix(got, "PERMANENT:") || !strings.Contains(got, tc.want)) {
+		if tc.want == "" && got != "" || tc.want != "" && (!strings.HasPrefix(got, "PERMANENT:") && !strings.HasPrefix(got, "SKIP:") && !strings.HasPrefix(got, "WARN:") || !strings.Contains(got, tc.want)) {
 			t.Errorf("got %q want %q", got, tc.want)
 		}
 	}

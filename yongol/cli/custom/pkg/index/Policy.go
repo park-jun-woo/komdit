@@ -979,7 +979,7 @@ var discardBlankGraph = newDiscardBlankGraph()
 
 func newPermanentSourceGraph() *tangine.Graph {
 	g := tangine.NewGraph("PermanentSource")
-	hwakjeongGeungeo := g.Rule(비교.IsIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"evidence"}}}).With(tangine.InSpec{Name: "list", Value: "empty,encrypted,checksum,mismatch"})
+	hwakjeongGeungeo := g.Rule(비교.IsIn).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"evidence"}}}).With(tangine.InSpec{Name: "list", Value: "encrypted,checksum,mismatch"})
 
 	_ = hwakjeongGeungeo
 	return g

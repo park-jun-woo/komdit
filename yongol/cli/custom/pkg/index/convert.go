@@ -201,12 +201,18 @@ func sourceIssue(path string) string {
 		return ""
 	}
 	if verdict(emptySourceGraph, "size", stat.Size()) {
-		return sourceReason("empty", "빈 파일 (0 bytes)")
+		return "SKIP: 빈 파일 (0 bytes)"
 	}
 	buf := make([]byte, 32)
 	n, _ := f.ReadAt(buf, 0)
 	head := string(buf[:n])
 	expected := strings.ToLower(filepath.Ext(path))
+	if verdict(blankDocumentGraph, "blank", ownerRecord(f, stat.Size(), expected)) {
+		return "SKIP: Excel 임시 잠금 파일"
+	}
+	if verdict(blankDocumentGraph, "blank", paddingOnly(f, stat.Size(), head)) {
+		return "SKIP: 공백 또는 NUL만 포함"
+	}
 	expected = map[string]string{".pdf": "pdf", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx", ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".jfif": "jpeg", ".gif": "gif", ".hwp": "ole", ".doc": "ole", ".xls": "ole", ".ppt": "ole", ".hwpx": "hwpx"}[expected]
 	format := ""
 	for sig, name := range map[string]string{"%PDF-": "pdf", "\x89PNG\r\n\x1a\n": "png", "\xff\xd8\xff": "jpeg", "GIF87a": "gif", "GIF89a": "gif"} {
@@ -216,6 +222,9 @@ func sourceIssue(path string) string {
 	}
 	if strings.HasPrefix(head, "PK\x03\x04") {
 		z, err := zip.NewReader(f, stat.Size())
+		if verdict(brokenSourceGraph, "broken", errors.Is(err, zip.ErrFormat)) {
+			return "WARN: ZIP 손상 의심 (디렉터리 오류)"
+		}
 		if err != nil {
 			return ""
 		}
@@ -251,6 +260,13 @@ func sourceIssue(path string) string {
 		}
 		if verdict(brokenSourceGraph, "broken", broken) {
 			return sourceReason("checksum", "손상된 ZIP 본문 (CRC 불일치)")
+		}
+	}
+	if format == "pdf" && expected == "pdf" {
+		tail := make([]byte, min(stat.Size(), 4096))
+		_, err := f.ReadAt(tail, stat.Size()-int64(len(tail)))
+		if verdict(brokenSourceGraph, "broken", err == nil && !strings.Contains(string(tail), "%%EOF")) {
+			return "WARN: PDF 손상 의심 (끝 표식 누락)"
 		}
 	}
 	if verdict(wrongFormatGraph, "format", format, "expected", expected) {

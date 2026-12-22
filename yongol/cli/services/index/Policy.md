@@ -2,6 +2,8 @@
 
 PDF와 이미지의 OCR 설정을 공유한다. 이미지에서 OCR이 꺼진 경우에만 설명 모델을 선택한다.
 
+EmptySource는 바이트가 없는 원본을, BlankDocument는 공백·NUL 패딩, Excel 소유자 레코드 또는 빈 DOCX처럼 본문이 없는 구조를 판정한다. 두 사안에서 변환 전 제외한 원본은 실패로 계산하지 않는다.
+
 ## tangdown:주제
 - 이 문서는 `index` 의 `Policy` 이다
 
@@ -71,7 +73,7 @@ PDF와 이미지의 OCR 설정을 공유한다. 이미지에서 OCR이 꺼진 �
 - `엄격한 병렬 처리` 은 {value: 맥락["strict"]} 을 기준으로 하는 `비교`.`IsTrue` 쓰는 규칙이다
 - `한 장` 은 {value: 맥락["count"], target: 2} 을 기준으로 하는 `비교`.`IsLessThan` 쓰는 규칙이다
 - `실패 있음` 은 {value: 맥락["warning"]} 을 기준으로 하는 `비교`.`IsTrue` 쓰는 규칙이다
-- `확정 근거` 은 {value: 맥락["evidence"], list: "empty,encrypted,checksum,mismatch"} 을 기준으로 하는 `비교`.`IsIn` 쓰는 규칙이다
+- `확정 근거` 은 {value: 맥락["evidence"], list: "encrypted,checksum,mismatch"} 을 기준으로 하는 `비교`.`IsIn` 쓰는 규칙이다
 - `이미지 링크만 있음` 은 {value: 맥락["links"]} 을 기준으로 하는 `비교`.`IsTrue` 쓰는 규칙이다
 - `출력 없음` 은 {value: 맥락["chars"], target: 0} 을 기준으로 하는 `비교`.`Equals` 쓰는 규칙이다
 - `OCR 미실행` 은 {value: 맥락["attempted"]} 을 기준으로 하는 `비교`.`IsNotTrue` 쓰는 규칙이다

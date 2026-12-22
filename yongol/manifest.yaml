@@ -2,6 +2,7 @@ apiVersion: yongol/v1
 kind: Project
 metadata:
   name: "komdit"
+  version: "0.1.2"
 roles: []
 backend:
   module: "komdit/generated"

@@ -81,7 +81,7 @@ func scan(root string, rules []ignoreRule) ([]*record, error) {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || isIgnored(root, p, false, rules) || !supported(p) || strings.HasPrefix(d.Name(), "~$") {
+		if !d.Type().IsRegular() || isIgnored(root, p, false, rules) || !supported(p) {
 			return nil
 		}
 		r, e := inspect(p)

@@ -120,7 +120,7 @@ func (mode batchMode) execute(op string, roots ...string) error {
 		if err = rows.Err(); err != nil {
 			return err
 		}
-		rows, err = db.Query("SELECT path,reason FROM files WHERE state IN ('failed','partial') OR (state='active' AND reason!='')")
+		rows, err = db.Query("SELECT path,reason FROM files WHERE state IN ('failed','partial','skipped') OR (state IN ('active','empty') AND reason!='')")
 		if err != nil {
 			return err
 		}
