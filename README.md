@@ -1,6 +1,6 @@
 # Komdit (코메딧)
 
-![버전](https://img.shields.io/badge/version-v0.1.2-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![버전](https://img.shields.io/badge/version-v0.1.3-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
@@ -344,7 +344,7 @@ Filefunc의 `.ffignore` 패턴을 사용하며 대소문자를 구분하지 않�
 |---|---|
 | `komdit init` | 현재 폴더에 검색용 사본과 동기화 기록을 저장할 공간을 만듭니다. |
 | `komdit sync` | 하위 폴더를 한 번 읽고 추가·수정·이동·삭제를 반영합니다. |
-| `komdit status` | 마지막으로 기록한 상태별 건수와 제외·실패 사유을 표시합니다. |
+| `komdit status` | 마지막으로 기록한 상태별 건수와 제외·실패 사유를 표시합니다. |
 | `komdit watch` | 즉시 동기화한 뒤 매번 작업이 끝나면 30초 기다렸다가 반복합니다. Ctrl+C로 종료합니다. |
 
 예를 들어 `공고\첨부.txt`를 `공고\신청.txt`로 바꾼 뒤 다시 동기화하면, 같은 파일로 추적된 경우 `docs\000001.md`의 번호는 그대로이고 `filename`과 `source`가 바뀝니다. 내용이 같아 캐시를 재사용하면 `converted=0`으로 표시됩니다.
