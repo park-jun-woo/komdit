@@ -2,7 +2,7 @@ apiVersion: yongol/v1
 kind: Project
 metadata:
   name: "mdman"
-  version: "0.1.3"
+  version: "0.2.0"
 roles: []
 backend:
   module: "mdman/generated"

@@ -1,6 +1,8 @@
 # MDMan (엠디맨)
 
-![버전](https://img.shields.io/badge/version-v0.1.3-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![버전](https://img.shields.io/badge/version-v0.2.0-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**[Windows x64 다운로드 · MDMan v0.2.0 (ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.0/mdman-v0.2.0-windows-amd64.zip)**
 
 **원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
@@ -50,7 +52,7 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### Komdit에서 MDMan으로 바꾸기
 
-[v0.1.3](https://github.com/park-jun-woo/mdman/releases/tag/v0.1.3)까지의 릴리즈는 이전 이름인 Komdit을 사용합니다. 이 문서의 `mdman` 명령을 사용하려면 [master 브랜치](https://github.com/park-jun-woo/mdman/tree/master)에서 [소스 빌드 절차](#소스에서-빌드)를 따르세요.
+[v0.1.3](https://github.com/park-jun-woo/mdman/releases/tag/v0.1.3)까지의 릴리즈는 이전 이름인 Komdit을 사용합니다. v0.2.0부터 실행 파일 이름은 `mdman.exe`입니다.
 
 MDMan의 이전 이름은 Komdit입니다. 명령은 `komdit`에서 `mdman`으로 바뀌었습니다. `komdit`을 호출하는 스크립트나 예약 작업이 있다면 `mdman`으로 고치세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
 
@@ -78,9 +80,15 @@ MDMan의 이전 이름은 Komdit입니다. 명령은 `komdit`에서 `mdman`으�
 
 ## Windows에서 시작하기
 
-### 1. 준비물 확인
+### 1. Windows 실행 파일 받기
 
-`mdman.exe`가 있는 폴더를 Windows의 `PATH`에 추가하고 새 PowerShell 창에서 확인합니다. 실행 파일을 직접 만들려면 [소스에서 빌드](#소스에서-빌드)를 참고하세요.
+[Windows x64 ZIP](https://github.com/park-jun-woo/mdman/releases/download/v0.2.0/mdman-v0.2.0-windows-amd64.zip)을 내려받아 압축을 풀고 그 폴더에서 PowerShell을 여세요. Go 설치나 소스 빌드 없이 시작할 수 있습니다.
+
+```powershell
+.\mdman.exe help
+```
+
+다른 폴더에서도 아래 예제처럼 `mdman`을 실행하려면 압축을 푼 폴더를 Windows의 `PATH`에 추가하고 새 PowerShell 창에서 확인하세요.
 
 ```powershell
 Get-Command mdman
