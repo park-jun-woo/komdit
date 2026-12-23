@@ -52,14 +52,7 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### Komdit에서 MDMan으로 바꾸기
 
-[v0.1.3](https://github.com/park-jun-woo/mdman/releases/tag/v0.1.3)까지의 릴리즈는 이전 이름인 Komdit을 사용합니다. v0.2.0부터 실행 파일 이름은 `mdman.exe`입니다.
-
-MDMan의 이전 이름은 Komdit입니다. 명령은 `komdit`에서 `mdman`으로 바뀌었습니다. `komdit`을 호출하는 스크립트나 예약 작업이 있다면 `mdman`으로 고치세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
-
-- **기존 색인** — `.komdit`이 있는 작업 폴더에서는 그 폴더를 계속 읽고 씁니다. 캐시, PDF 쪽 기록과 문서 번호를 유지하므로 다시 초기화하거나 변환할 필요가 없습니다. 이 문서에서 `.mdman`으로 적은 경로는 `.komdit`으로 읽으세요. 새로 초기화한 색인만 `.mdman`을 사용합니다.
-- **두 폴더가 함께 있을 때** — `.mdman`과 `.komdit`이 모두 있으면 어느 쪽도 바꾸지 않고 오류로 종료합니다. `docs` 사본의 머리말이 `mdman_id`이면 `.mdman`, `komdit_id`이면 `.komdit`이 만든 것입니다. 사용하지 않는 폴더를 작업 폴더 밖으로 옮긴 뒤 다시 실행하세요.
-- **환경변수** — `MDMAN_*`를 사용합니다. 해당 `MDMAN_*`가 없으면 같은 이름의 `KOMDIT_*` 값을 읽습니다.
-- **제외 규칙** — `.kmdignore` 파일 이름과 문법은 그대로입니다.
+[MDMan v0.2.0 (Windows x64 ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.0/mdman-v0.2.0-windows-amd64.zip)을 새로 내려받아 압축을 풀고 `mdman.exe`를 사용하세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
 
 ## 문서 1,000개를 검색해 보니
 
