@@ -12,6 +12,7 @@ import (
 type batchMode struct {
 	requested int
 	strict    bool
+	converted *int
 }
 
 func (m batchMode) size() int {

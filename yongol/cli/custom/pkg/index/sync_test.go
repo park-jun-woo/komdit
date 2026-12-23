@@ -70,10 +70,11 @@ func TestLifecycle(t *testing.T) {
 	write("이동 문서.hwp", "bad")
 	sync(1)
 	check("000001", "")
-	check("000002", "")
+	check("000002", deletedNotice+"v1")
 	write("이동 문서.hwp", "v3")
 	sync(0)
 	check("000001", "v3")
+	check("000002", deletedNotice+"v1")
 }
 func TestRejectExistingDocs(t *testing.T) {
 	t.Chdir(t.TempDir())

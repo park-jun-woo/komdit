@@ -1,6 +1,7 @@
 package index
 
 import (
+	"errors"
 	"fmt"
 	tm "github.com/tangine/tangine/go/pkg/tangine"
 	"os"
@@ -12,8 +13,9 @@ var Funcs = tm.Registry{
 	"SourceRemove": {Fn: SourceRemove, Usage: "in: {source: string}"},
 	"SourceList":   {Fn: SourceList, Usage: "in: {}"},
 	"Sync":         {Fn: Sync, Usage: "in: {retry-only: bool, serial: bool, parallel: int64}"},
-	"Watch":        {Fn: Watch, Usage: "in: {}"},
+	"Watch":        {Fn: Watch, Usage: "in: {install: bool, uninstall: bool, status: bool}"},
 	"Status":       {Fn: Status, Usage: "in: {}"},
+	"Prune":        {Fn: Prune, Usage: "in: {apply: bool}"},
 }
 
 func Init(c tm.Context, b tm.Backing) error {
@@ -53,8 +55,40 @@ func Sync(c tm.Context, b tm.Backing) error {
 	}
 	return mode.execute("sync")
 }
-func Watch(c tm.Context, _ tm.Backing) error { return watch(c) }
-func Status(tm.Context, tm.Backing) error    { return run("status") }
+func Watch(c tm.Context, b tm.Backing) error {
+	action := func() error { return watch(c) }
+	chosen := 0
+	for _, option := range []struct {
+		name string
+		run  func() error
+	}{{"install", installWatch}, {"uninstall", uninstallWatch}, {"status", showWatch}} {
+		on, err := tm.OptArg[bool](c, b, option.name)
+		if err != nil {
+			return err
+		}
+		if on {
+			action = option.run
+			chosen++
+		}
+	}
+	if chosen > 1 {
+		return errors.New("--install, --uninstall and --status are mutually exclusive")
+	}
+	return action()
+}
+func Status(tm.Context, tm.Backing) error { return run("status") }
+
+// Prune only previews unless apply is set.
+func Prune(c tm.Context, b tm.Backing) error {
+	apply, err := tm.OptArg[bool](c, b, "apply")
+	if err != nil {
+		return err
+	}
+	if apply {
+		return run("prune-apply")
+	}
+	return run("prune")
+}
 
 func SourceAdd(c tm.Context, b tm.Backing) error    { return changeSource(c, b, "add") }
 func SourceRemove(c tm.Context, b tm.Backing) error { return changeSource(c, b, "remove") }

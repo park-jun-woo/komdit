@@ -90,7 +90,18 @@ EmptySource는 바이트가 없는 원본을, BlankDocument는 공백·NUL 패�
 - `선별 해제` 은 {value: 맥락["minimum"], target: 0} 을 기준으로 하는 `비교`.`Equals` 쓰는 규칙이다
 - `선별 사용` 은 {value: 맥락["minimum"], target: 0} 을 기준으로 하는 `비교`.`IsGreaterThan` 쓰는 규칙이다
 
+- `중개 연결 선택` 은 {value: 맥락["connected"]} 을 기준으로 하는 `비교`.`IsTrue` 쓰는 규칙이다
+- `같은 색인 상태` 은 {value: 맥락["unchanged"]} 을 기준으로 하는 `비교`.`IsTrue` 쓰는 규칙이다
+- `새 문서 변환` 은 {value: 맥락["converted"], target: 0} 을 기준으로 하는 `비교`.`IsGreaterThan` 쓰는 규칙이다
+
 ## tangdown:사안
+
+- `ReportSync` 의 경우에
+  1. `중개 연결 선택` 은 일반 규칙이다
+  2. `같은 색인 상태` 은 예외 규칙이다
+  3. `같은 색인 상태` 이면 `중개 연결 선택` 무효다
+  4. `새 문서 변환` 은 예외 규칙이다
+  5. `새 문서 변환` 이면 `같은 색인 상태` 무효다
 
 - `BatchConflict` 의 경우에
   1. `직렬 요청` 은 일반 규칙이다

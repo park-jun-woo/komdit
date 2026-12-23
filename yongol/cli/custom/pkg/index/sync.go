@@ -37,8 +37,25 @@ func (mode batchMode) syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func(
 		}
 		now = append(now, batch...)
 	}
-	n, e := mode.applyScan(tx, fn, now, offline, roots, rules, checkpoint)
-	return n, partial, e
+	n, unclear, e := mode.applyScan(tx, fn, now, offline, roots, rules, checkpoint)
+	return n, errors.Join(partial, unclear), e
+}
+
+func liveRecords(q sourceReader) ([]*record, error) {
+	rows, e := q.Query("SELECT id,path,identity,digest,state,coalesce(reason,'') FROM files WHERE state!='deleted' ORDER BY id")
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	var list []*record
+	for rows.Next() {
+		r := new(record)
+		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest, &r.state, &r.reason); e != nil {
+			return nil, e
+		}
+		list = append(list, r)
+	}
+	return list, rows.Err()
 }
 
 // Defer unchanged failures and PDFs that previously needed a fallback.
@@ -84,23 +101,16 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 	return len(first), nil
 }
 
-func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline, roots []string, rules []ignoreRule, checkpoint func() (*sql.Tx, error)) (int, error) {
-	rows, e := tx.Query("SELECT id,path,identity,digest,state,coalesce(reason,'') FROM files WHERE state!='deleted'")
+func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline, roots []string, rules []ignoreRule, checkpoint func() (*sql.Tx, error)) (int, error, error) {
+	all, e := liveRecords(tx)
 	if e != nil {
-		return 0, e
+		return 0, nil, e
 	}
 	var old []*record
-	for rows.Next() {
-		r := new(record)
-		if e = rows.Scan(&r.id, &r.path, &r.key, &r.digest, &r.state, &r.reason); e != nil {
-			return 0, e
-		}
+	for _, r := range all {
 		if !belongsToAny(offline, r.path) {
 			old = append(old, r)
 		}
-	}
-	if e = rows.Err(); e != nil {
-		return 0, e
 	}
 	// Keep excluded IDs available for restoration, but never match them to duplicates.
 	candidates := old[:0]
@@ -114,10 +124,10 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 		}
 		prior.state = "excluded"
 		if e = publish(prior, ""); e != nil {
-			return 0, e
+			return 0, nil, e
 		}
 		if _, e = tx.Exec("UPDATE files SET state='excluded',reason='' WHERE id=?", prior.id); e != nil {
-			return 0, e
+			return 0, nil, e
 		}
 	}
 	old = candidates
@@ -125,31 +135,28 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 	enabled := setting("OCR_MODEL") != ""
 	lines, err := minOCRLines()
 	if enabled && err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	ready := enabled && paddleReady()
 	retryAt, err := deferRetries(tx, old, now, ready)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	if retryAt < len(now) {
 		fmt.Printf("deferred=%d\n", len(now)-retryAt)
 	}
-	deleted := 0
-	for _, r := range old {
-		if !used[r.id] {
-			r.state = "deleted"
-			deleted++
-			now = append(now, r)
-		}
+	deleted, unclear, err := settleAbsent(tx, old, now, used, roots)
+	if err != nil {
+		return 0, unclear, err
 	}
-	return mode.processFiles(tx, fn, now, checkpoint, ready, lines, retryAt, deleted)
+	n, err := mode.processFiles(tx, fn, now, checkpoint, ready, lines, retryAt, deleted)
+	return n, unclear, err
 }
 func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, checkpoint func() (*sql.Tx, error), ready bool, lines, retryAt, deleted int) (int, error) {
 	var e error
 	started := time.Now()
 	for _, r := range now {
-		if !r.skip && r.state != "deleted" {
+		if !r.skip {
 			r.reason = sourceIssue(r.path)
 			r.skip = r.reason != "" && !strings.HasPrefix(r.reason, "WARN: ")
 		}
@@ -167,6 +174,11 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 		}
 	}
 	failed, converted, partial, skipped := 0, 0, 0, 0
+	if mode.converted != nil {
+		defer func() {
+			*mode.converted = converted
+		}()
+	}
 	checkedDetector, imagesReady := false, false
 	worker := ocrWorker{mode: mode}
 	failedConversions := make(syncFailures)
@@ -205,7 +217,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 		}
 		var body string
 		var fresh bool
-		if r.state != "deleted" && !r.skip {
+		if !r.skip {
 			available := ready
 			if ready && converter(r.path) == paddle && !strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 				if !checkedDetector {
@@ -310,7 +322,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			fmt.Printf("saved=%d/%d converted=%d failed=%d\n", i+1, len(now), converted, failed)
 		}
 	}
-	fmt.Printf("active=%d converted=%d failed=%d partial=%d deleted=%d skipped=%d elapsed=%s\n", len(now)-deleted-failed-partial-skipped, converted, failed, partial, deleted, skipped, time.Since(started).Round(time.Millisecond))
+	fmt.Printf("active=%d converted=%d failed=%d partial=%d deleted=%d skipped=%d elapsed=%s\n", len(now)-failed-partial-skipped, converted, failed, partial, deleted, skipped, time.Since(started).Round(time.Millisecond))
 	return failed + partial, nil
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
@@ -325,20 +337,19 @@ func copyHeader(dir string, id int64) string {
 	return fmt.Sprintf("---\n%s: %d\n", key, id)
 }
 
+func copyName(id int64) string { return fmt.Sprintf("%06d.md", id) }
+
 func publish(r *record, body string) error {
 	dir, e := indexHome()
 	if e != nil {
 		return e
 	}
-	name := fmt.Sprintf("%06d.md", r.id)
+	name := copyName(r.id)
 	file := filepath.Join("docs", name)
 	header := copyHeader(dir, r.id)
-	old, e := os.ReadFile(file)
+	old, e := managedCopy(file, r.id)
 	if e != nil && !os.IsNotExist(e) {
 		return e
-	}
-	if e == nil && !strings.HasPrefix(string(old), copyHeader(home, r.id)) && !strings.HasPrefix(string(old), copyHeader(legacyHome, r.id)) {
-		return fmt.Errorf("unmanaged file %s", file)
 	}
 	if r.state != "active" && r.state != "partial" && r.state != "recovered" {
 		if os.IsNotExist(e) {
@@ -351,9 +362,13 @@ func publish(r *record, body string) error {
 		return e
 	}
 	md := header + "converter: " + r.engine + "\n" + fmt.Sprintf("filename: %s\nsource: %s\nmodified: %s\nsha256: %s\n---\n\n%s\n", quote(filepath.Base(abs)), quote(abs), quote(r.modified), quote(r.digest), body)
-	if md == string(old) {
+	if md == old {
 		return nil
 	}
+	return writeCopy(dir, file, md)
+}
+
+func writeCopy(dir, file, md string) error {
 	f, e := os.CreateTemp(dir, "pending-")
 	if e != nil {
 		return e
@@ -389,7 +404,7 @@ func (mode batchMode) ocrWindow(tx *sql.Tx, records []*record, lines int) []stri
 	seen := map[string]bool{ocrKey(records[0], lines): true}
 	pdf := strings.EqualFold(filepath.Ext(paths[0]), ".pdf")
 	for _, r := range records[1:] {
-		if len(paths) >= mode.size() || r.skip || r.state == "deleted" || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
+		if len(paths) >= mode.size() || r.skip || converter(r.path) != paddle || pdf != strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 			break
 		}
 		key := ocrKey(r, lines)

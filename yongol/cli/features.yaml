@@ -11,6 +11,10 @@ features:
         path: "mdman sync"
         desc: 문서 변경 사항을 반영한다.
         public: true
+      - op: Prune
+        path: "mdman prune"
+        desc: 원본이 삭제되어 보존된 사본을 확인하고 선택적으로 정리한다.
+        public: true
       - op: Watch
         path: "mdman watch"
         desc: 문서 변경을 주기적으로 반영한다.

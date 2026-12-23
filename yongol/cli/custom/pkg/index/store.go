@@ -58,14 +58,25 @@ func watch(c any) error {
 	if _, e := os.Stat(dir + "/index.db"); e != nil {
 		return e
 	}
+	lock, e := lockWatch(dir)
+	if e != nil {
+		return e
+	}
+	defer lock.Close()
 	ctx, ok := c.(context.Context)
 	if !ok {
 		ctx = context.Background()
 	}
+	reports := startTomunWatch(ctx)
+	defer reports.close()
 	for {
-		if err := run("sync"); err != nil {
+		var converted int
+		mode := batchMode{converted: &converted}
+		err := mode.execute("sync")
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
+		reports.report(err == nil, converted)
 		select {
 		case <-ctx.Done():
 			return nil
@@ -179,6 +190,12 @@ func (mode batchMode) execute(op string, roots ...string) error {
 			fmt.Printf("%q %q\n", p, r)
 		}
 		return rows.Err()
+	}
+	if op == "prune" {
+		return previewPrune(db)
+	}
+	if op == "prune-apply" {
+		return applyPrune(db)
 	}
 	if op == "retry" {
 		return runSelected(db, convert, mode.retryOnly)

@@ -94,14 +94,51 @@ func scan(root string, rules []ignoreRule) ([]*record, error) {
 	return list, e
 }
 
-// Match only one-to-one candidates. Resolve hardlinks and duplicate content by path before hash fallback.
+// match gives scanned files their previous IDs. Documents marked as deleted come
+// last, and never by file identity: an inode may be reused by an unrelated file.
 func match(old, now []*record) map[int64]bool {
+	var live, missing []*record
+	for _, r := range old {
+		if r.state == sourceMissing {
+			missing = append(missing, r)
+		} else {
+			live = append(live, r)
+		}
+	}
+	byPath := func(r *record) string { return r.path }
+	byDigest := func(r *record) string { return r.digest }
+	byCopy := func(r *record) string { return r.digest + "\n" + filepath.Base(r.path) }
 	used := map[int64]bool{}
-	for _, key := range []func(*record) string{
-		func(r *record) string { return r.key },
-		func(r *record) string { return r.path },
-		func(r *record) string { return r.digest },
-	} {
+	matchUnique(live, now, used, func(r *record) string { return r.key }, byPath, byDigest)
+	matchAny(live, now, used, byCopy, byDigest)
+	matchAny(missing, now, used, func(r *record) string { return r.digest + "\n" + r.path }, byPath, byCopy, byDigest)
+	return used
+}
+
+// matchAny pairs the leftovers. Which of several identical copies gets an ID
+// does not matter, but leaving one unmatched would keep a duplicate in docs.
+func matchAny(old, now []*record, used map[int64]bool, keys ...func(*record) string) {
+	for _, key := range keys {
+		candidates := map[string][]*record{}
+		for _, r := range old {
+			if !used[r.id] {
+				candidates[key(r)] = append(candidates[key(r)], r)
+			}
+		}
+		for _, r := range now {
+			k := key(r)
+			if left := candidates[k]; r.id == 0 && len(left) > 0 {
+				r.id = left[len(left)-1].id
+				used[r.id] = true
+				candidates[k] = left[:len(left)-1]
+			}
+		}
+	}
+}
+
+// Match only one-to-one candidates. Resolve hardlinks and duplicate content by path before hash fallback.
+func matchUnique(old, now []*record, used map[int64]bool, keys ...func(*record) string) {
+	for _, key := range keys {
 		candidates := map[string]*record{}
 		for _, r := range old {
 			if used[r.id] {
@@ -129,7 +166,6 @@ func match(old, now []*record) map[int64]bool {
 			}
 		}
 	}
-	return used
 }
 
 var identity func(*os.File) string

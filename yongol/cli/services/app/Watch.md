@@ -10,5 +10,5 @@
 ## tangdown:업무
 
 - `Watch` 를 한다면
-  1. `색인`.`Watch` 한다
+  1. {install: 맥락["request"]["install"], uninstall: 맥락["request"]["uninstall"], status: 맥락["request"]["status"]} 로 `색인`.`Watch` 한다
   2. `응답`.`NoContent` 한다
