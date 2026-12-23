@@ -50,6 +50,8 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### Komdit에서 MDMan으로 바꾸기
 
+[v0.1.3](https://github.com/park-jun-woo/mdman/releases/tag/v0.1.3)까지의 릴리즈는 이전 이름인 Komdit을 사용합니다. 이 문서의 `mdman` 명령을 사용하려면 [master 브랜치](https://github.com/park-jun-woo/mdman/tree/master)에서 [소스 빌드 절차](#소스에서-빌드)를 따르세요.
+
 MDMan의 이전 이름은 Komdit입니다. 명령은 `komdit`에서 `mdman`으로 바뀌었습니다. `komdit`을 호출하는 스크립트나 예약 작업이 있다면 `mdman`으로 고치세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
 
 - **기존 색인** — `.komdit`이 있는 작업 폴더에서는 그 폴더를 계속 읽고 씁니다. 캐시, PDF 쪽 기록과 문서 번호를 유지하므로 다시 초기화하거나 변환할 필요가 없습니다. 이 문서에서 `.mdman`으로 적은 경로는 `.komdit`으로 읽으세요. 새로 초기화한 색인만 `.mdman`을 사용합니다.
