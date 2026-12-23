@@ -56,7 +56,7 @@ def serve(root, n):
             # Reserve 7 GiB for weights and runtime, then 1 GiB per image.
             maximum = min(8, max(0, (min(free, total * 85 // 100) >> 30) - 7))
             if n > maximum:
-                emit(error=f"KOMDIT_IMAGE_PARALLEL={n} exceeds GPU estimate {maximum}")
+                emit(error=f"MDMAN_IMAGE_PARALLEL={n} exceeds GPU estimate {maximum}")
                 return
             processor, model = load(root)
         except Exception as exc:

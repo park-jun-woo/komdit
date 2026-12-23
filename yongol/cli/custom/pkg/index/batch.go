@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	tm "github.com/tangine/tangine/go/pkg/tangine"
-	"os"
 	"os/exec"
 	"time"
 )
@@ -29,19 +28,21 @@ type gpuStats struct{ free, total, weights int64 }
 
 func probeGPU() (gpuStats, error) {
 	var g gpuStats
-	if os.Getenv("KOMDIT_OCR_MODEL") == "" {
-		return g, errors.New("KOMDIT_OCR_MODEL is unset")
+	if setting("OCR_MODEL") == "" {
+		return g, errors.New("MDMAN_OCR_MODEL is unset")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	data, err := exec.CommandContext(ctx, "python", "-P", "-c", `
+	cmd := exec.CommandContext(ctx, "python", "-P", "-c", `
 from pathlib import Path
 import os, torch
-root=Path(os.environ["KOMDIT_OCR_MODEL"])
+root=Path(os.environ["MDMAN_OCR_MODEL"])
 weights=sum(f.stat().st_size for f in root.glob("*.safetensors"))
 if torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False):
     print(*torch.cuda.mem_get_info(0), weights)
-`).Output()
+`)
+	cmd.Env = append(cmd.Environ(), ocrModelEnv())
+	data, err := cmd.Output()
 	if err != nil {
 		return g, err
 	}

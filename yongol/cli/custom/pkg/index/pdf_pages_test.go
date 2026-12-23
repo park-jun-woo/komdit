@@ -11,7 +11,7 @@ import (
 )
 
 func TestPDFPageRecovery(t *testing.T) {
-	if os.Getenv("KOMDIT_PAGE_TEST") != "" {
+	if os.Getenv("MDMAN_PAGE_TEST") != "" {
 		var req struct {
 			Skip  []int
 			Batch int
@@ -40,7 +40,7 @@ func TestPDFPageRecovery(t *testing.T) {
 	if err := os.Mkdir(home, 0700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KOMDIT_PAGE_TEST", "worker")
+	t.Setenv("MDMAN_PAGE_TEST", "worker")
 	r := &record{path: "file.pdf", digest: "digest"}
 	for round := 0; round < 3; round++ {
 		db, err := openPDFPages()

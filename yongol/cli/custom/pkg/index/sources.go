@@ -58,7 +58,7 @@ func sourcePath(input string, required bool) (string, error) {
 		if !info.IsDir() {
 			return "", errors.New("source must be a directory")
 		}
-		if containsPath(root, wd) || containsPath(filepath.Join(wd, home), root) || containsPath(filepath.Join(wd, "docs"), root) {
+		if containsPath(root, wd) || containsPath(filepath.Join(wd, home), root) || containsPath(filepath.Join(wd, legacyHome), root) || containsPath(filepath.Join(wd, "docs"), root) {
 			return "", errors.New("source overlaps workspace or generated files")
 		}
 	}

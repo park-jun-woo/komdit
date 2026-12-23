@@ -1,4 +1,4 @@
-# Komdit (코메딧)
+# MDMan (엠디맨)
 
 ![버전](https://img.shields.io/badge/version-v0.1.3-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -6,7 +6,7 @@
 
 > “정부지원 신청 양식 뭐였는데… 그거 좀 찾아줘.”
 
-파일명이 `첨부-0194.hwp`라면 이름만 보고 찾기 어렵습니다. Komdit은 한글·워드·엑셀·PDF 등이 섞인 하위 폴더를 읽고, 검색할 수 있는 본문을 `docs`에 모읍니다. 사본마다 원본 파일명과 경로가 있어 본문에서 단서를 찾은 뒤 원래 양식을 열어 볼 수 있습니다.
+파일명이 `첨부-0194.hwp`라면 이름만 보고 찾기 어렵습니다. MDMan은 한글·워드·엑셀·PDF 등이 섞인 하위 폴더를 읽고, 검색할 수 있는 본문을 `docs`에 모읍니다. 사본마다 원본 파일명과 경로가 있어 본문에서 단서를 찾은 뒤 원래 양식을 열어 볼 수 있습니다.
 
 ```text
 회사 자료/
@@ -15,12 +15,12 @@
 ├── docs/                    ← 이 폴더에서 검색
 │   ├── 000001.md
 │   └── 000002.md
-└── .komdit/                 ← 동기화 기록과 변환 캐시
+└── .mdman/                  ← 동기화 기록과 변환 캐시
 ```
 
-Komdit이 맡는 일은 **변환과 변경 추적**입니다. 검색은 PowerShell이나 [ripgrep](https://github.com/BurntSushi/ripgrep)으로 할 수 있습니다. Claude Desktop이나 코덱스에 폴더를 열어 질문해도 됩니다. 기본 문서 변환은 로컬에서 실행되며 외부 AI 서비스나 API 키가 필요하지 않습니다.
+MDMan이 맡는 일은 **변환과 변경 추적**입니다. 검색은 PowerShell이나 [ripgrep](https://github.com/BurntSushi/ripgrep)으로 할 수 있습니다. Claude Desktop이나 코덱스에 폴더를 열어 질문해도 됩니다. 기본 문서 변환은 로컬에서 실행되며 외부 AI 서비스나 API 키가 필요하지 않습니다.
 
-**변경 사항을 자동으로 반영하려면** 첫 동기화 후 작업 폴더에서 `komdit watch`를 실행해 두세요. 원본의 추가·수정·이동·삭제를 주기적으로 확인해 검색용 사본을 갱신합니다. 동기화가 끝나면 30초 뒤에 다시 확인합니다.
+**변경 사항을 자동으로 반영하려면** 첫 동기화 후 작업 폴더에서 `mdman watch`를 실행해 두세요. 원본의 추가·수정·이동·삭제를 주기적으로 확인해 검색용 사본을 갱신합니다. 동기화가 끝나면 30초 뒤에 다시 확인합니다.
 
 ## 그래픽카드가 필요한가요?
 
@@ -32,25 +32,34 @@ Komdit이 맡는 일은 **변환과 변경 추적**입니다. 검색은 PowerShe
 
 OCR과 이미지 설명은 선택 기능이며 기본값은 꺼짐입니다. [한국어 스캔 문서 비교 실험](https://www.parkjunwoo.com/ko/paddleocr-korean-pdf/)을 바탕으로 OCR에는 PaddleOCR-VL-1.5를 권장합니다. 두 기능 모두 모델을 별도로 설치해 로컬에서 실행합니다.
 
-VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실측으로 확정하지 않았습니다. OCR에는 CUDA와 BF16을 기본 지원하는 GPU가 필요합니다. 메모리가 부족하면 `komdit sync --serial`로 한 장씩 처리하세요.
+VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실측으로 확정하지 않았습니다. OCR에는 CUDA와 BF16을 기본 지원하는 GPU가 필요합니다. 메모리가 부족하면 `mdman sync --serial`로 한 장씩 처리하세요.
 
 ## 명령을 처음 쓰거나 업데이트했다면
 
 | 하려는 일 | 사용할 명령 |
 |---|---|
-| 현재 버전의 사용법 보기 | `komdit --help`, `komdit help sync`, `komdit help source` |
-| 원본은 그대로 두고 별도 폴더에서 시작 | 빈 작업 폴더에서 `komdit init --source 'D:\자료'` 후 `komdit sync` |
-| 기존 색인 이어서 처리 | 기존 `.komdit` 폴더가 있는 작업 위치에서 이전 설정으로 `komdit sync` |
-| 확장자·파일·폴더 제외 | 작업 폴더의 [`.kmdignore`](#검색에서-파일-제외하기)에 패턴을 적고 `komdit sync` 실행 |
-| 원본 추가·제외 | `komdit source list`로 확인 후 `komdit source add 'D:\계약'` 또는 `komdit source remove 'D:\계약'` |
-| 문서 변경 감시 | `komdit watch` 실행, 종료는 Ctrl+C |
-| 누락 원인 확인 | `komdit status`와 동기화 중 표시된 `WARN` 확인 |
+| 현재 버전의 사용법 보기 | `mdman --help`, `mdman help sync`, `mdman help source` |
+| 원본은 그대로 두고 별도 폴더에서 시작 | 빈 작업 폴더에서 `mdman init --source 'D:\자료'` 후 `mdman sync` |
+| 기존 색인 이어서 처리 | 기존 `.mdman` 또는 `.komdit` 폴더가 있는 작업 위치에서 이전 설정으로 `mdman sync` |
+| 확장자·파일·폴더 제외 | 작업 폴더의 [`.kmdignore`](#검색에서-파일-제외하기)에 패턴을 적고 `mdman sync` 실행 |
+| 원본 추가·제외 | `mdman source list`로 확인 후 `mdman source add 'D:\계약'` 또는 `mdman source remove 'D:\계약'` |
+| 문서 변경 감시 | `mdman watch` 실행, 종료는 Ctrl+C |
+| 누락 원인 확인 | `mdman status`와 동기화 중 표시된 `WARN` 확인 |
 
 기존 사용자는 실행 중인 `watch`를 종료한 뒤 실행 파일을 교체하세요. 새 PowerShell 창에서는 가상환경을 다시 활성화하고 필요한 OCR 환경변수를 설정하세요. 같은 색인에 `init`을 다시 실행할 필요는 없습니다.
 
+### Komdit에서 MDMan으로 바꾸기
+
+MDMan의 이전 이름은 Komdit입니다. 명령은 `komdit`에서 `mdman`으로 바뀌었습니다. `komdit`을 호출하는 스크립트나 예약 작업이 있다면 `mdman`으로 고치세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
+
+- **기존 색인** — `.komdit`이 있는 작업 폴더에서는 그 폴더를 계속 읽고 씁니다. 캐시, PDF 쪽 기록과 문서 번호를 유지하므로 다시 초기화하거나 변환할 필요가 없습니다. 이 문서에서 `.mdman`으로 적은 경로는 `.komdit`으로 읽으세요. 새로 초기화한 색인만 `.mdman`을 사용합니다.
+- **두 폴더가 함께 있을 때** — `.mdman`과 `.komdit`이 모두 있으면 어느 쪽도 바꾸지 않고 오류로 종료합니다. `docs` 사본의 머리말이 `mdman_id`이면 `.mdman`, `komdit_id`이면 `.komdit`이 만든 것입니다. 사용하지 않는 폴더를 작업 폴더 밖으로 옮긴 뒤 다시 실행하세요.
+- **환경변수** — `MDMAN_*`를 사용합니다. 해당 `MDMAN_*`가 없으면 같은 이름의 `KOMDIT_*` 값을 읽습니다.
+- **제외 규칙** — `.kmdignore` 파일 이름과 문법은 그대로입니다.
+
 ## 문서 1,000개를 검색해 보니
 
-[문서 1,000개 검색 실험](https://www.parkjunwoo.com/ko/claude-codex-document-search-1000/)에서 가상 문서 999개와 실제 공개 HWP 양식 1개를 Komdit v0.1.2로 변환했습니다. 원본 폴더와 마크다운 폴더에서 각각 새 대화를 열고 파일명 없이 위 질문을 했습니다.
+[문서 1,000개 검색 실험](https://www.parkjunwoo.com/ko/claude-codex-document-search-1000/)에서 가상 문서 999개와 실제 공개 HWP 양식 1개를 당시 이름인 Komdit v0.1.2로 변환했습니다. 원본 폴더와 마크다운 폴더에서 각각 새 대화를 열고 파일명 없이 위 질문을 했습니다.
 
 | Windows 데스크톱 앱 | 원본 1,000개 | 마크다운 1,000개 |
 |---|---:|---:|
@@ -69,10 +78,10 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### 1. 준비물 확인
 
-`komdit.exe`가 있는 폴더를 Windows의 `PATH`에 추가하고 새 PowerShell 창에서 확인합니다. 실행 파일을 직접 만들려면 [소스에서 빌드](#소스에서-빌드)를 참고하세요.
+`mdman.exe`가 있는 폴더를 Windows의 `PATH`에 추가하고 새 PowerShell 창에서 확인합니다. 실행 파일을 직접 만들려면 [소스에서 빌드](#소스에서-빌드)를 참고하세요.
 
 ```powershell
-Get-Command komdit
+Get-Command mdman
 ```
 
 TXT 파일은 내장 변환기로 바로 시험할 수 있습니다. 실제 문서 폴더를 처음 동기화하기 전에 필요한 변환기도 준비하세요.
@@ -87,19 +96,19 @@ Get-Command markitdown
 
 ### 선택 기능 ① 로컬 이미지 설명
 
-문서 변환에는 두 모델 모두 필요하지 않습니다. OCR과 이미지 설명은 각각 켜거나 함께 쓸 수 있습니다. 모델을 자동으로 내려받지 않습니다. 이전 버전에서 `KOMDIT_PADDLE_MODEL`에 지정했던 경로는 이제 `KOMDIT_OCR_MODEL`에 지정하세요.
+문서 변환에는 두 모델 모두 필요하지 않습니다. OCR과 이미지 설명은 각각 켜거나 함께 쓸 수 있습니다. 모델을 자동으로 내려받지 않습니다. 이전 버전에서 `KOMDIT_PADDLE_MODEL`에 지정했던 경로는 이제 `MDMAN_OCR_MODEL`에 지정하세요.
 
 글자가 없는 사진도 검색하려면 [Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) 로컬 폴더를 준비하세요. CUDA용 PyTorch와 BF16 지원 GPU가 필요합니다.
 
 ```powershell
 python -m pip install "transformers==5.5.4" accelerate bitsandbytes pillow
-$env:KOMDIT_IMAGE_MODEL = "C:\Models\Qwen3-VL-8B-Instruct"
-$env:KOMDIT_IMAGE_PARALLEL = "1"
-komdit sync
+$env:MDMAN_IMAGE_MODEL = "C:\Models\Qwen3-VL-8B-Instruct"
+$env:MDMAN_IMAGE_PARALLEL = "1"
+mdman sync
 ```
 
 - 모든 관리 폴더의 독립 이미지 첫 프레임을 최대 1024픽셀로 축소해 한국어로 묘사합니다. PDF·문서 안의 그림은 제외합니다. OCR 줄 수와 관계없이 처리하고, 인식한 글자 아래에 **이미지 설명 (AI 생성)**을 덧붙입니다. 설명은 검색 단서이며 원본으로 확인하세요.
-- `KOMDIT_IMAGE_PARALLEL`은 설명 전용 배치 크기입니다. 기본 1, 범위 1~8이며 OCR의 `--parallel` 및 `--serial`과 독립적입니다. GPU 여유량과 전체의 85% 중 작은 값에서 7GiB를 예약하고 사진당 1GiB로 상한을 추정합니다. 명시한 2 이상이 상한을 넘으면 오류가 납니다. 실제 메모리가 부족하면 값을 낮추세요.
+- `MDMAN_IMAGE_PARALLEL`은 설명 전용 배치 크기입니다. 기본 1, 범위 1~8이며 OCR의 `--parallel` 및 `--serial`과 독립적입니다. GPU 여유량과 전체의 85% 중 작은 값에서 7GiB를 예약하고 사진당 1GiB로 상한을 추정합니다. 명시한 2 이상이 상한을 넘으면 오류가 납니다. 실제 메모리가 부족하면 값을 낮추세요.
 - 설명 캐시는 원본 SHA-256과 모델 경로로 구분합니다. 모델을 바꿀 때는 새 폴더를 사용하세요. 두 기능을 켜면 설명 모델을 먼저 종료하고 OCR을 시작합니다. 설정한 모델을 불러올 수 없으면 WARN을 확인하세요.
 - 두 권장 모델의 폴더명은 자유입니다. 로컬 safetensors, Transformers의 AutoProcessor 및 AutoModelForImageTextToText, 각 기능의 입력 형식과 채팅 템플릿에 맞아야 합니다. 설명은 NF4 4비트를 사용합니다. 다른 모델의 호환성은 보장하지 않습니다.
 
@@ -113,57 +122,57 @@ komdit sync
 
 ```powershell
 python -m pip install "markitdown[pdf]==0.1.10" "transformers==5.5.4" pillow pypdfium2 onnxruntime opencv-python-headless
-$env:KOMDIT_OCR_MODEL = "C:\Models\PaddleOCR-VL-1.5"
+$env:MDMAN_OCR_MODEL = "C:\Models\PaddleOCR-VL-1.5"
 ```
 
-독립 이미지의 문서 선별 기능을 사용하려면 [PP-OCRv5_mobile_det 공식 파일](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/blob/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx)을 위 모델 폴더에 `PP-OCRv5_mobile_det.onnx`로 저장하세요. Komdit은 실행할 때 파일의 SHA-256을 확인합니다. 검출기를 사용할 수 없으면 `WARN`을 출력하고 새 독립 이미지 OCR을 건너뜁니다. PDF 처리는 계속합니다.
+독립 이미지의 문서 선별 기능을 사용하려면 [PP-OCRv5_mobile_det 공식 파일](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/blob/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx)을 위 모델 폴더에 `PP-OCRv5_mobile_det.onnx`로 저장하세요. MDMan은 실행할 때 파일의 SHA-256을 확인합니다. 검출기를 사용할 수 없으면 `WARN`을 출력하고 새 독립 이미지 OCR을 건너뜁니다. PDF 처리는 계속합니다.
 
 | PowerShell 설정 | 독립 이미지 처리 |
 |---|---|
-| `$env:KOMDIT_OCR_MIN_LINES = "3"` | 기본값. 한두 줄은 제외하고 3줄부터 문서 형태를 검사합니다. |
-| `$env:KOMDIT_OCR_MIN_LINES = "4"` | 3줄까지 제외합니다. |
-| `$env:KOMDIT_OCR_MIN_LINES = "0"` | 선별을 끕니다. 검출기 없이 단색을 제외한 모든 이미지를 OCR합니다. |
+| `$env:MDMAN_OCR_MIN_LINES = "3"` | 기본값. 한두 줄은 제외하고 3줄부터 문서 형태를 검사합니다. |
+| `$env:MDMAN_OCR_MIN_LINES = "4"` | 3줄까지 제외합니다. |
+| `$env:MDMAN_OCR_MIN_LINES = "0"` | 선별을 끕니다. 검출기 없이 단색을 제외한 모든 이미지를 OCR합니다. |
 
 0 이상의 정수를 지정하세요. 글줄 수를 바꾸면 해당 설정의 이미지 캐시를 사용합니다. PDF에는 영향을 주지 않습니다.
 
 이미 설정한 색인에 OCR을 적용하려면 환경변수를 설정한 창에서 다음을 실행하세요.
 
 ```powershell
-Set-Location 'C:\komdit\업무자료'
+Set-Location 'C:\mdman\업무자료'
 Get-Command python
-Test-Path "$env:KOMDIT_OCR_MODEL\model.safetensors"
-Test-Path "$env:KOMDIT_OCR_MODEL\PP-OCRv5_mobile_det.onnx"
-komdit sync
-komdit status
+Test-Path "$env:MDMAN_OCR_MODEL\model.safetensors"
+Test-Path "$env:MDMAN_OCR_MODEL\PP-OCRv5_mobile_det.onnx"
+mdman sync
+mdman status
 ```
 
 첫 번째 파일 확인이 `False`라면 모델 경로를 확인하세요. 두 번째 파일은 이미지 선별을 사용할 때 필요합니다. 이미 실행 중인 `watch`에는 변경한 설정이 적용되지 않으므로 다시 시작하세요.
 
-**OCR 끄기** · `$env:KOMDIT_OCR_MODEL = ""`로 설정합니다. 이미지 설명도 끄면 다음 동기화부터 독립 이미지는 관리 대상에서 빠져 기존 이미지 사본이 `.komdit/inactive`로 이동할 수 있습니다. PDF는 일반 변환을 사용합니다.
+**OCR 끄기** · `$env:MDMAN_OCR_MODEL = ""`로 설정합니다. 이전 이름인 `KOMDIT_OCR_MODEL`을 지정했다면 함께 비우세요. 이미지 설명도 끄면 다음 동기화부터 독립 이미지는 관리 대상에서 빠져 기존 이미지 사본이 `.mdman/inactive`로 이동할 수 있습니다. PDF는 일반 변환을 사용합니다.
 
 - PDF는 쪽별로 MarkItDown을 먼저 실행합니다. 흰 화면을 제외하고 글자가 없는 쪽과 쪽 번호나 워터마크만 있는 이미지 쪽을 OCR합니다. 글자·숫자가 80자 이상인 혼합 문서나 줄바꿈이 바뀐 표는 누락·중복이 생길 수 있습니다.
 - JPG/JPEG/JFIF, PNG, BMP, TIFF, WebP, GIF, AVIF 파일은 CPU에서 먼저 문서 형태를 검사합니다. 밝은 무채색 배경이 40%를 넘고 가로 글줄이 설정값 이상이며 글줄 영역이 전체의 1% 이상일 때만 GPU로 읽습니다. 글자 수 제한은 없습니다. 어두운 문서나 기울어진 사진, 짧은 메모는 누락될 수 있습니다. 독립 이미지 캐시는 유지합니다. 이전 PDF OCR 캐시와 쪽 기록은 그대로 두고 새 키로 다시 읽습니다. 지원 여부는 Pillow 코덱에 따릅니다. 사진 속 글자를 놓치거나 없는 글자를 생성할 수 있습니다. 문서 내부에 삽입된 이미지 추출은 지원하지 않습니다.
 - OCR 설정 시 Python, CUDA, BF16, 필수 모듈이나 모델 파일을 사용할 수 없으면 동기화 시작 시 `WARN`을 표준 오류로 출력합니다. 기존 OCR 캐시는 재사용하고, 새 이미지의 OCR은 건너뛰며 PDF는 일반 변환을 시도합니다. CPU나 클라우드 OCR로 자동 전환하지 않습니다.
 - 기본 자동 모드에서 모델 하나로 최대 4쪽을 묶어 처리합니다. PDF는 한 파일 안에서, 독립 이미지는 연속된 파일끼리 묶습니다. PyTorch 할당 한도는 GPU 메모리의 72%와 12GiB 중 작은 값입니다. 드라이버와 다른 프로세스의 메모리는 별도입니다. 메모리가 부족하면 묶음을 절반씩 나누고 한 장도 처리하기 어려울 때만 해상도를 낮춥니다. Windows에서는 최대 210만 픽셀로 시작합니다.
 - PDF와 이미지 OCR에는 파일 처리 시간과 워커 응답 대기 시간 제한이 없습니다. 워커가 멈추면 Ctrl+C로 중단하고 종료를 확인한 뒤 다시 실행하세요.
-- 성공한 PDF 쪽은 빈 쪽까지 `.komdit/pdf-pages.db`에 평문으로 저장합니다. 작업 중단 또는 오류 후 같은 색인에서 `komdit sync`를 다시 실행하면 원본 해시와 OCR 캐시 키가 같은 경우 실패한 쪽과 미처리 쪽만 읽습니다. 전체가 성공해야 쪽 순서대로 합쳐 OCR 캐시에 넣고, 파일 체크포인트 이후 쪽별 기록을 정리합니다. 실패한 원본을 이동하거나 삭제하면 이전 쪽 기록이 남을 수 있으니 색인 폴더도 원본처럼 보호하세요. PDF의 경우 일반 변환으로 대체될 수 있으니 경고를 확인하세요.
-- 파일을 새로 변환할 때마다 처리 결과를 저장합니다. 중단 후 다시 `komdit sync`를 실행하면 원본 해시를 다시 확인하고 저장된 변환 결과를 재사용합니다.
+- 성공한 PDF 쪽은 빈 쪽까지 `.mdman/pdf-pages.db`에 평문으로 저장합니다. 작업 중단 또는 오류 후 같은 색인에서 `mdman sync`를 다시 실행하면 원본 해시와 OCR 캐시 키가 같은 경우 실패한 쪽과 미처리 쪽만 읽습니다. 전체가 성공해야 쪽 순서대로 합쳐 OCR 캐시에 넣고, 파일 체크포인트 이후 쪽별 기록을 정리합니다. 실패한 원본을 이동하거나 삭제하면 이전 쪽 기록이 남을 수 있으니 색인 폴더도 원본처럼 보호하세요. PDF의 경우 일반 변환으로 대체될 수 있으니 경고를 확인하세요.
+- 파일을 새로 변환할 때마다 처리 결과를 저장합니다. 중단 후 다시 `mdman sync`를 실행하면 원본 해시를 다시 확인하고 저장된 변환 결과를 재사용합니다.
 - 검색용 Markdown과 캐시에는 인식한 개인정보도 남을 수 있습니다. 저장 폴더의 접근 권한과 외부 동기화 설정을 확인하세요.
 
 ### 2. 작은 폴더에서 첫 동기화
 
 처음에는 테스트 문서 몇 개만 넣은 폴더에서 실행하세요. 아래 경로는 실제 폴더에 맞게 바꿉니다.
 
-> **권한에 주의하세요.** `docs`와 `.komdit/index.db`에는 원문 내용이 남습니다. 원본 파일별 접근 권한이 사본에 복제되지 않습니다. 서로 다른 부서의 접근 권한이 섞인 공유 폴더에서는 한꺼번에 색인하지 마세요.
+> **권한에 주의하세요.** `docs`와 `.mdman/index.db`에는 원문 내용이 남습니다. 원본 파일별 접근 권한이 사본에 복제되지 않습니다. 서로 다른 부서의 접근 권한이 섞인 공유 폴더에서는 한꺼번에 색인하지 마세요.
 
 ```powershell
 Set-Location 'D:\회사 자료'
-komdit init
-komdit sync
-komdit status
+mdman init
+mdman sync
+mdman status
 ```
 
-`init`은 폴더당 한 번만 실행합니다. 현재 폴더에 `docs`나 `.komdit`이 이미 있으면 초기화를 거부합니다. 기존 자료를 삭제하지 말고, 이미 초기화한 곳이라면 `komdit status`로 확인하세요.
+`init`은 폴더당 한 번만 실행합니다. 현재 폴더에 `docs`, `.mdman` 또는 이전 버전의 `.komdit`이 이미 있으면 초기화를 거부합니다. 기존 자료를 삭제하지 말고, 이미 초기화한 곳이라면 `mdman status`로 확인하세요.
 
 문서 한 개를 처음 변환한 예입니다.
 
@@ -178,10 +187,10 @@ active=1 converted=1 failed=0 partial=0 deleted=0 elapsed=350ms
 | 표시 | 의미와 확인할 사항 |
 |---|---|
 | `active` | `sync` 마지막 요약에는 빈 결과도 포함됩니다. `status`에서는 일반 변환 성공 건수입니다. |
-| `skipped` | 변환 전에 제외했습니다. `komdit status`에서 파일별 사유를 확인하세요. |
+| `skipped` | 변환 전에 제외했습니다. `mdman status`에서 파일별 사유를 확인하세요. |
 | `empty` | 이미지 선별에서 제외되었거나 OCR 본문이 없습니다. 누락된 사진은 최소 글줄 설정을 낮춰 확인하세요. |
-| `failed` | `komdit status`로 파일 경로와 사유를 확인하고 원인을 해결한 뒤 `komdit sync`를 다시 실행하세요. |
-| `deleted` | 원본이 사라졌거나 추적을 중단한 항목입니다. 기존 사본은 `.komdit/inactive`에서 확인하세요. |
+| `failed` | `mdman status`로 파일 경로와 사유를 확인하고 원인을 해결한 뒤 `mdman sync`를 다시 실행하세요. |
+| `deleted` | 원본이 사라졌거나 추적을 중단한 항목입니다. 기존 사본은 `.mdman/inactive`에서 확인하세요. |
 | `WARN` | 일반 변환으로 대체되거나 OCR을 건너뛸 수 있습니다. 실패가 0건이어도 경고와 사본 내용을 확인하세요. |
 
 혼합 PDF에서 이미지가 있고 글자·숫자가 80자 미만이면 OCR합니다. 원문을 보존하며 공백·대소문자만 다른 OCR 줄은 제외합니다. PDF OCR 캐시와 저장한 쪽은 kv2로 바뀌어 kv1은 처음 한 번 다시 처리합니다.
@@ -201,9 +210,9 @@ TruncatedOutput은 출력 잘림, OutOfMemoryError는 VRAM 부족입니다. sing
 기존 색인 폴더에서 이전과 같은 OCR 환경을 준비하고 실행합니다.
 
 ```powershell
-komdit status
-komdit sync --retry-only
-komdit status
+mdman status
+mdman sync --retry-only
+mdman status
 ```
 
 ### OCR 한 번에 처리할 장수 선택
@@ -211,11 +220,11 @@ komdit status
 첫 동기화와 재동기화 모두 같은 옵션을 씁니다. 한 모델이 한 번에 읽을 독립 이미지 수, 다중 프레임 파일의 프레임 수 또는 한 PDF의 쪽 수입니다. 모델을 여러 개 띄우지 않습니다.
 
 ```powershell
-komdit sync                          # 자동, 최대 4장
-komdit sync --serial                 # 한 장씩
-komdit sync --parallel 2             # 최대 2장씩
-komdit sync --retry-only --serial
-komdit sync --retry-only --parallel 2
+mdman sync                          # 자동, 최대 4장
+mdman sync --serial                 # 한 장씩
+mdman sync --parallel 2             # 최대 2장씩
+mdman sync --retry-only --serial
+mdman sync --retry-only --parallel 2
 ```
 
 `--serial`과 `--parallel N`은 함께 쓸 수 없습니다. N은 양의 정수입니다. 옵션은 이번 실행에만 적용되며 실행 중에는 변경할 수 없습니다. Ctrl+C 후 종료를 확인하고 같은 작업 폴더에서 원하는 옵션으로 다시 시작하세요. 파일과 PDF 쪽의 저장된 결과는 재사용합니다. `watch`는 기본 자동 모드입니다.
@@ -224,7 +233,7 @@ komdit sync --retry-only --parallel 2
 
 측정 실패나 상한 초과 시 색인을 변경하기 전에 오류로 종료합니다. 실행 중 GPU 메모리가 부족하면 기본 자동 모드는 묶음을 줄이고, 명시적 병렬 모드는 오류로 종료합니다. 다른 GPU 작업을 종료하거나 N을 낮추거나 `--serial`로 재시작하세요. 남은 문서가 적거나 잘린 출력을 복구하는 경우에는 N보다 적게 처리할 수 있습니다.
 
-`--retry-only`는 색인에서 실패·부분 성공과 경고가 남은 파일만 골라 원본 해시를 확인합니다. 정상 파일과 빈 파일은 읽지 않으며 새 파일을 찾거나 삭제를 반영하지 않습니다. 대상이 없으면 `retry-only=0`으로 끝납니다. 이동·수정된 원본은 건너뛰고 기존 기록을 유지하므로 일반 `komdit sync`로 반영하세요. OCR 환경이 없으면 OCR 재시도 대상은 건너뜁니다. 재시도 후에도 경고가 남을 수 있으니 상태를 다시 확인하세요.
+`--retry-only`는 색인에서 실패·부분 성공과 경고가 남은 파일만 골라 원본 해시를 확인합니다. 정상 파일과 빈 파일은 읽지 않으며 새 파일을 찾거나 삭제를 반영하지 않습니다. 대상이 없으면 `retry-only=0`으로 끝납니다. 이동·수정된 원본은 건너뛰고 기존 기록을 유지하므로 일반 `mdman sync`로 반영하세요. OCR 환경이 없으면 OCR 재시도 대상은 건너뜁니다. 재시도 후에도 경고가 남을 수 있으니 상태를 다시 확인하세요.
 
 PDF는 이전에 저장한 성공 쪽을 재사용합니다. 쪽별 기록이 없는 구버전에서 실패한 PDF는 처음 한 번 해당 파일 전체를 확인합니다. 기존 `watch`의 전체 폴더 감시는 별도로 동작합니다.
 
@@ -238,18 +247,18 @@ OCR 출력이 잘리거나 반복될 때는 다음 순서로 복구합니다.
 
 반복 감지는 최근 512토큰의 앞뒤 절반에서 각각 토큰 종류가 적고 같은 5토큰 묶음이 과도하게 반복되는지 확인합니다. 감지된 출력은 폐기하고 위 순서로 재시도합니다. 실제로 같은 값이 반복되는 표나 다단 문서는 원본과 대조하세요. 복구 후 정상 종료해도 글자와 읽기 순서의 정확성은 보장되지 않습니다.
 
-`TruncatedOutput`이 남으면 원본을 확인하세요. PDF는 일반 변환으로 대체될 수 있습니다. 대체 본문이 있으면 `partial`과 함께 `komdit status`에 `WARN`을 표시합니다. 이미지 참조만 남은 대체 결과는 실패로 처리합니다.
+`TruncatedOutput`이 남으면 원본을 확인하세요. PDF는 일반 변환으로 대체될 수 있습니다. 대체 본문이 있으면 `partial`과 함께 `mdman status`에 `WARN`을 표시합니다. 이미지 참조만 남은 대체 결과는 실패로 처리합니다.
 
 #### 원본과 검색 폴더를 다른 드라이브에 두기
 
 Google Drive의 원본을 읽고 로컬에만 사본과 색인을 저장하려면 빈 작업 폴더에서 처음 한 번 원본을 지정합니다.
 
 ```powershell
-New-Item -ItemType Directory -Path 'C:\komdit\업무자료'
-Set-Location 'C:\komdit\업무자료'
-komdit init --source 'H:\내 드라이브\업무자료'
-komdit sync
-komdit watch
+New-Item -ItemType Directory -Path 'C:\mdman\업무자료'
+Set-Location 'C:\mdman\업무자료'
+mdman init --source 'H:\내 드라이브\업무자료'
+mdman sync
+mdman watch
 ```
 
 원본 경로는 로컬 색인에 저장됩니다. 이후 같은 작업 폴더에서 `sync` 또는 `watch`를 실행하세요. 원본 폴더에 연결할 수 없으면 검사를 중단하고 기존 사본을 유지합니다. 원본 아래에 별도 작업 폴더를 만들 수 없습니다.
@@ -258,17 +267,17 @@ komdit watch
 
 #### 여러 폴더를 한 색인에서 관리하기
 
-새 작업 폴더에서는 `komdit init --source 'D:\계약' --source 'H:\내 드라이브\정산'`처럼 경로마다 `--source`를 붙입니다. 생략하면 현재 폴더가 등록됩니다. 기존 색인은 초기화하지 않고 같은 작업 폴더에서 관리합니다.
+새 작업 폴더에서는 `mdman init --source 'D:\계약' --source 'H:\내 드라이브\정산'`처럼 경로마다 `--source`를 붙입니다. 생략하면 현재 폴더가 등록됩니다. 기존 색인은 초기화하지 않고 같은 작업 폴더에서 관리합니다.
 
 ```powershell
-komdit source list
-komdit source add 'D:\계약'
-komdit sync
-komdit source remove 'D:\계약'
+mdman source list
+mdman source add 'D:\계약'
+mdman sync
+mdman source remove 'D:\계약'
 ```
 
 - 추가한 폴더는 다음 동기화부터 반영됩니다. 중복 경로나 서로 포함되는 경로는 등록할 수 없습니다.
-- 제외한 폴더의 사본은 즉시 `.komdit/inactive`로 옮깁니다. 원본은 그대로 두고 캐시는 유지합니다. 마지막 경로를 제외하면 목록은 비어 있습니다.
+- 제외한 폴더의 사본은 즉시 `.mdman/inactive`로 옮깁니다. 원본은 그대로 두고 캐시는 유지합니다. 마지막 경로를 제외하면 목록은 비어 있습니다.
 - 접근할 수 없는 폴더는 기존 사본을 유지하고 오류를 보고합니다. 연결된 다른 폴더의 변경은 반영합니다. 목록에서 경로를 확인하면 연결이 끊긴 폴더도 제외할 수 있습니다.
 - 여러 폴더는 같은 `docs`와 권한을 공유합니다. 구버전 `watch`는 종료한 뒤 새 버전으로 실행하세요. 동기화 도중 쓰기 잠금이 걸리면 완료 후 추가·제외를 다시 시도하세요.
 
@@ -315,11 +324,11 @@ Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
 > 신청할 때 채우는 빈 양식인지, 이미 제출한 문서인지 구분해 줘.
 > 이 폴더 안에서만 읽고 파일 변경이나 외부 검색은 하지 마.
 
-검색 결과가 없을 때는 먼저 `komdit status`를 확인하세요. 변환에 실패한 문서는 `docs`에서 찾을 수 없습니다.
+검색 결과가 없을 때는 먼저 `mdman status`를 확인하세요. 변환에 실패한 문서는 `docs`에서 찾을 수 없습니다.
 
 ## 검색에서 파일 제외하기
 
-엑셀을 별도 도구로 관리한다면 `docs`와 `.komdit`이 있는 **작업 폴더**에 UTF-8 텍스트 파일 `.kmdignore`를 만드세요. 파일이 없으면 기존처럼 모든 지원 형식을 검사합니다.
+엑셀을 별도 도구로 관리한다면 `docs`와 `.mdman`이 있는 **작업 폴더**에 UTF-8 텍스트 파일 `.kmdignore`를 만드세요. 파일이 없으면 기존처럼 모든 지원 형식을 검사합니다.
 
 ```gitignore
 # 모든 원본 폴더에서 엑셀 제외
@@ -336,23 +345,23 @@ Invoke-Item -LiteralPath 'D:\회사 자료\공고\첨부-0194.hwp'
 
 Filefunc의 `.ffignore` 패턴을 사용하며 대소문자를 구분하지 않습니다. 각 관리 폴더 기준으로 경로를 적고 Windows에서도 구분자는 `/`를 씁니다. `*`는 한 경로 요소 안에서, `**`는 여러 단계에 걸쳐 일치합니다. 마지막으로 일치한 규칙이 우선합니다. 제외한 폴더 안에는 들어가지 않으므로 예외를 두려면 폴더 자체 대신 `백업/*`처럼 내용만 제외하세요.
 
-`komdit sync` 또는 다음 `watch` 주기에 적용합니다. 제외한 파일은 해시 계산과 변환 전에 건너뜁니다. 원본은 유지하고 기존 MD는 `.komdit/inactive/`에 보관합니다. 규칙을 풀고 다시 동기화하면 원본을 확인해 `docs/`에 다시 게시합니다. 기존 캐시와 비활성 사본은 남을 수 있습니다. `sync --retry-only`는 제외 대상을 건너뛰며 기존 MD의 이동과 복원은 전체 동기화에서 처리합니다.
+`mdman sync` 또는 다음 `watch` 주기에 적용합니다. 제외한 파일은 해시 계산과 변환 전에 건너뜁니다. 원본은 유지하고 기존 MD는 `.mdman/inactive/`에 보관합니다. 규칙을 풀고 다시 동기화하면 원본을 확인해 `docs/`에 다시 게시합니다. 기존 캐시와 비활성 사본은 남을 수 있습니다. `sync --retry-only`는 제외 대상을 건너뛰며 기존 MD의 이동과 복원은 전체 동기화에서 처리합니다.
 
 ## 원본이 바뀌면
 
 | 명령 | 동작 |
 |---|---|
-| `komdit init` | 현재 폴더에 검색용 사본과 동기화 기록을 저장할 공간을 만듭니다. |
-| `komdit sync` | 하위 폴더를 한 번 읽고 추가·수정·이동·삭제를 반영합니다. |
-| `komdit status` | 마지막으로 기록한 상태별 건수와 제외·실패 사유를 표시합니다. |
-| `komdit watch` | 즉시 동기화한 뒤 매번 작업이 끝나면 30초 기다렸다가 반복합니다. Ctrl+C로 종료합니다. |
+| `mdman init` | 현재 폴더에 검색용 사본과 동기화 기록을 저장할 공간을 만듭니다. |
+| `mdman sync` | 하위 폴더를 한 번 읽고 추가·수정·이동·삭제를 반영합니다. |
+| `mdman status` | 마지막으로 기록한 상태별 건수와 제외·실패 사유를 표시합니다. |
+| `mdman watch` | 즉시 동기화한 뒤 매번 작업이 끝나면 30초 기다렸다가 반복합니다. Ctrl+C로 종료합니다. |
 
 예를 들어 `공고\첨부.txt`를 `공고\신청.txt`로 바꾼 뒤 다시 동기화하면, 같은 파일로 추적된 경우 `docs\000001.md`의 번호는 그대로이고 `filename`과 `source`가 바뀝니다. 내용이 같아 캐시를 재사용하면 `converted=0`으로 표시됩니다.
 
 - **이동과 복사** — Windows 파일 ID와 생성 시각(유닉스에서는 장치와 inode), 상대 경로, 내용 해시 순으로 일대일 대응을 찾습니다. 복사본에는 별도 번호를 부여합니다. 내용이 같은 파일을 동시에 옮기거나 다른 볼륨으로 옮기면서 편집하면 기존 번호를 유지하지 못할 수 있습니다.
-- **삭제와 실패** — 원본이 사라지거나 변환에 실패하면 기존 사본을 `.komdit/inactive`로 옮깁니다. 일시적 실패는 다음 동기화 때 재시도합니다. 원본 파일 자체를 읽지 못하면 해당 스캔을 중단합니다.
+- **삭제와 실패** — 원본이 사라지거나 변환에 실패하면 기존 사본을 `.mdman/inactive`로 옮깁니다. 일시적 실패는 다음 동기화 때 재시도합니다. 원본 파일 자체를 읽지 못하면 해당 스캔을 중단합니다.
 - **수동 편집** — `docs`는 생성 전용입니다. 변경 사항은 원본에 반영되지 않으며 다음 동기화 때 사라질 수 있습니다.
-- **중단 후 이어서 처리** — 같은 작업 폴더에서 같은 설정으로 `komdit sync` 또는 `komdit watch`를 다시 실행하세요. 파일 하나를 새로 변환할 때마다 결과를 저장합니다. 전체 원본의 해시는 다시 확인하며, 완료된 동일 내용은 재사용합니다. 처리 도중 중단된 파일은 처음부터 다시 변환합니다.
+- **중단 후 이어서 처리** — 같은 작업 폴더에서 같은 설정으로 `mdman sync` 또는 `mdman watch`를 다시 실행하세요. 파일 하나를 새로 변환할 때마다 결과를 저장합니다. 전체 원본의 해시는 다시 확인하며, 완료된 동일 내용은 재사용합니다. 처리 도중 중단된 파일은 처음부터 다시 변환합니다.
 - **큰 공유 드라이브** — 변환 결과를 재사용하더라도 해시 비교를 위해 지원 문서 전체를 읽습니다. NAS에서는 작은 폴더로 `sync`를 시험한 뒤 `watch` 사용 여부를 결정하세요.
 
 ## 지원 형식과 한계
@@ -396,11 +405,11 @@ go mod edit $(awk '/go-fast-docs|golang.org\/x\/(sys|text) |modernc.org\// {prin
 go mod tidy
 go test ./...
 go vet ./...
-GOOS=windows GOARCH=amd64 go build -o komdit.exe ./cmd/komdit
+GOOS=windows GOARCH=amd64 go build -o mdman.exe ./cmd/mdman
 ```
 
-생성된 실행 파일은 `artifacts/backend/komdit.exe`입니다. `artifacts/`는 Git에서 제외합니다.
+생성된 실행 파일은 `artifacts/backend/mdman.exe`입니다. `artifacts/`는 Git에서 제외합니다.
 
 ## 라이선스
 
-Komdit은 [MIT 라이선스](LICENSE)로 배포한다. Windows 실행 파일을 배포할 때는 `LICENSE`, [NOTICE](NOTICE), [GO-FAST-NOTICES.txt](GO-FAST-NOTICES.txt)를 함께 제공한다. 별도로 설치하는 MarkItDown과 unhwp에는 각 프로젝트의 라이선스가 적용된다.
+MDMan은 [MIT 라이선스](LICENSE)로 배포한다. Windows 실행 파일을 배포할 때는 `LICENSE`, [NOTICE](NOTICE), [GO-FAST-NOTICES.txt](GO-FAST-NOTICES.txt)를 함께 제공한다. 별도로 설치하는 MarkItDown과 unhwp에는 각 프로젝트의 라이선스가 적용된다.

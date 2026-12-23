@@ -122,7 +122,7 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 	}
 	old = candidates
 	used := match(old, now)
-	enabled := os.Getenv("KOMDIT_OCR_MODEL") != ""
+	enabled := setting("OCR_MODEL") != ""
 	lines, err := minOCRLines()
 	if enabled && err != nil {
 		return 0, err
@@ -155,7 +155,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 		}
 	}
 	var captions map[string]captionResult
-	if root := os.Getenv("KOMDIT_IMAGE_MODEL"); root != "" {
+	if root := setting("IMAGE_MODEL"); root != "" {
 		parallel, err := imageParallel()
 		if err != nil {
 			return 0, err
@@ -314,22 +314,37 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 	return failed + partial, nil
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// Copies carry the ID key of the index that owns them, so an index in
+// legacyHome keeps its existing copies byte for byte.
+func copyHeader(dir string, id int64) string {
+	key := "mdman_id"
+	if dir == legacyHome {
+		key = "komdit_id"
+	}
+	return fmt.Sprintf("---\n%s: %d\n", key, id)
+}
+
 func publish(r *record, body string) error {
+	dir, e := indexHome()
+	if e != nil {
+		return e
+	}
 	name := fmt.Sprintf("%06d.md", r.id)
 	file := filepath.Join("docs", name)
-	header := fmt.Sprintf("---\nkomdit_id: %d\n", r.id)
+	header := copyHeader(dir, r.id)
 	old, e := os.ReadFile(file)
 	if e != nil && !os.IsNotExist(e) {
 		return e
 	}
-	if e == nil && !strings.HasPrefix(string(old), header) {
+	if e == nil && !strings.HasPrefix(string(old), copyHeader(home, r.id)) && !strings.HasPrefix(string(old), copyHeader(legacyHome, r.id)) {
 		return fmt.Errorf("unmanaged file %s", file)
 	}
 	if r.state != "active" && r.state != "partial" && r.state != "recovered" {
 		if os.IsNotExist(e) {
 			return nil
 		}
-		return os.Rename(file, filepath.Join(home, "inactive", name))
+		return os.Rename(file, filepath.Join(dir, "inactive", name))
 	}
 	abs, e := filepath.Abs(r.path)
 	if e != nil {
@@ -339,7 +354,7 @@ func publish(r *record, body string) error {
 	if md == string(old) {
 		return nil
 	}
-	f, e := os.CreateTemp(home, "pending-")
+	f, e := os.CreateTemp(dir, "pending-")
 	if e != nil {
 		return e
 	}

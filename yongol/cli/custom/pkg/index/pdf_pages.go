@@ -14,7 +14,11 @@ import (
 // The main transaction may be rolled back while this file is in flight.
 // Commit individual successful pages independently, including blank pages.
 func openPDFPages() (*sql.DB, error) {
-	db, err := sql.Open("sqlite", home+"/pdf-pages.db")
+	dir, err := indexHome()
+	if err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", dir+"/pdf-pages.db")
 	if err != nil {
 		return nil, err
 	}

@@ -10,14 +10,52 @@ import (
 	"time"
 )
 
-const home = ".komdit"
+// New indexes use home. An index created before the rename stays in legacyHome.
+const home = ".mdman"
+const legacyHome = ".komdit"
 const schema = `
 CREATE TABLE source(root TEXT NOT NULL);
 CREATE TABLE files(id INTEGER PRIMARY KEY,path TEXT,identity TEXT,digest TEXT,state TEXT,reason TEXT);
 CREATE TABLE cache(key TEXT PRIMARY KEY,body TEXT NOT NULL);`
 
+// Never guess between two indexes: picking the wrong one would reconvert
+// everything and reassign document IDs.
+func indexHome() (string, error) {
+	_, current := os.Lstat(home)
+	_, legacy := os.Lstat(legacyHome)
+	for _, err := range []error{current, legacy} {
+		if err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	if current == nil && legacy == nil {
+		return "", fmt.Errorf("both %s and %s exist; refusing to choose an index. Move the unused one out of this folder", home, legacyHome)
+	}
+	if legacy == nil {
+		return legacyHome, nil
+	}
+	return home, nil
+}
+
+// setting reads MDMAN_<name> and falls back to the former KOMDIT_<name>.
+// An MDMAN_ variable that is set but empty still wins.
+func setting(name string) string {
+	if v, ok := os.LookupEnv("MDMAN_" + name); ok {
+		return v
+	}
+	return os.Getenv("KOMDIT_" + name)
+}
+
+// ocrModelEnv hands the resolved model path to the Python scripts,
+// which only read the current name.
+func ocrModelEnv() string { return "MDMAN_OCR_MODEL=" + setting("OCR_MODEL") }
+
 func watch(c any) error {
-	if _, e := os.Stat(home + "/index.db"); e != nil {
+	dir, e := indexHome()
+	if e != nil {
+		return e
+	}
+	if _, e := os.Stat(dir + "/index.db"); e != nil {
 		return e
 	}
 	ctx, ok := c.(context.Context)
@@ -57,27 +95,35 @@ func initialize(inputs ...string) error {
 
 func execute(op string, roots ...string) error { return batchMode{}.execute(op, roots...) }
 func (mode batchMode) execute(op string, roots ...string) error {
+	dir := home
 	if op == "init" {
 		if _, e := os.Lstat("docs"); !os.IsNotExist(e) {
 			return errors.New("docs already exists; refusing to overwrite")
 		}
+		if _, e := os.Lstat(legacyHome); !os.IsNotExist(e) {
+			return fmt.Errorf("%s already exists; run mdman sync to continue with it", legacyHome)
+		}
 		if err := os.Mkdir(home, 0700); err != nil {
 			return err
 		}
-		for _, dir := range []string{"docs", home + "/inactive"} {
-			if err := os.Mkdir(dir, 0700); err != nil {
+		for _, p := range []string{"docs", home + "/inactive"} {
+			if err := os.Mkdir(p, 0700); err != nil {
 				return err
 			}
 		}
 	} else {
-		for _, p := range []string{home, "docs", home + "/inactive", home + "/index.db"} {
+		var err error
+		if dir, err = indexHome(); err != nil {
+			return err
+		}
+		for _, p := range []string{dir, "docs", dir + "/inactive", dir + "/index.db"} {
 			info, err := os.Lstat(p)
 			if err != nil || info.Mode()&os.ModeSymlink != 0 {
-				return fmt.Errorf("invalid %s; run komdit init in the document root first", p)
+				return fmt.Errorf("invalid %s; run mdman init in the document root first", p)
 			}
 		}
 	}
-	db, err := sql.Open("sqlite", "file:.komdit/index.db?_txlock=immediate")
+	db, err := sql.Open("sqlite", "file:"+dir+"/index.db?_txlock=immediate")
 	if err != nil {
 		return err
 	}
@@ -168,7 +214,7 @@ func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, 
 		return err
 	}
 	if failures > 0 {
-		return errors.Join(partial, errors.New("conversion failed; see komdit status"))
+		return errors.Join(partial, errors.New("conversion failed; see mdman status"))
 	}
 	return partial
 }

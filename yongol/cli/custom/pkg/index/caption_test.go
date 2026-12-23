@@ -11,7 +11,7 @@ import (
 )
 
 func TestCaptionWorker(t *testing.T) {
-	if os.Getenv("KOMDIT_MOCK_CAPTION") == "1" {
+	if os.Getenv("MDMAN_MOCK_CAPTION") == "1" {
 		var paths []string
 		if json.NewDecoder(os.Stdin).Decode(&paths) != nil || len(paths) != 2 {
 			os.Exit(1)
@@ -22,8 +22,8 @@ func TestCaptionWorker(t *testing.T) {
 		return
 	}
 	t.Chdir(t.TempDir())
-	t.Setenv("KOMDIT_OCR_MODEL", "")
-	t.Setenv("KOMDIT_IMAGE_MODEL", "local")
+	t.Setenv("MDMAN_OCR_MODEL", "")
+	t.Setenv("MDMAN_IMAGE_MODEL", "local")
 	if err := run("init"); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestCaptionWorker(t *testing.T) {
 	}
 	c := captioner{root: "local", parallel: 2}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCaptionWorker$")
-	cmd.Env = append(cmd.Environ(), "KOMDIT_MOCK_CAPTION=1")
+	cmd.Env = append(cmd.Environ(), "MDMAN_MOCK_CAPTION=1")
 	if e = c.worker.open(cmd); e != nil {
 		t.Fatal(e)
 	}
@@ -80,21 +80,21 @@ func TestCaptionWorker(t *testing.T) {
 }
 
 func TestImageSettings(t *testing.T) {
-	t.Setenv("KOMDIT_OCR_MODEL", "")
-	t.Setenv("KOMDIT_IMAGE_MODEL", "")
+	t.Setenv("MDMAN_OCR_MODEL", "")
+	t.Setenv("MDMAN_IMAGE_MODEL", "")
 	if supported("x.png") || converter("x.pdf") != "markitdown" {
 		t.Fatal("default")
 	}
-	t.Setenv("KOMDIT_IMAGE_MODEL", "local")
+	t.Setenv("MDMAN_IMAGE_MODEL", "local")
 	if converter("x.png") != qwen || converter("x.pdf") != "markitdown" {
 		t.Fatal("image only")
 	}
-	t.Setenv("KOMDIT_OCR_MODEL", "ocr")
+	t.Setenv("MDMAN_OCR_MODEL", "ocr")
 	if converter("x.png") != paddle {
 		t.Fatal("preserve OCR")
 	}
 	for s, want := range map[string]int{"": 1, "8": 8, "2": 2, "9": 0, "bad": 0, "0": 0} {
-		t.Setenv("KOMDIT_IMAGE_PARALLEL", s)
+		t.Setenv("MDMAN_IMAGE_PARALLEL", s)
 		if got, e := imageParallel(); got != want || (e != nil) != (want == 0) {
 			t.Fatal(s, got, e)
 		}

@@ -59,7 +59,7 @@ func TestMultiSource(t *testing.T) {
 	check("docs/000001.md", "alpha")
 	check("docs/000002.md", "gamma")
 	must(execute("remove", c))
-	check(".komdit/inactive/000001.md", "alpha")
+	check(".mdman/inactive/000001.md", "alpha")
 	check(filepath.Join(c+"-offline", "moved.txt"), "alpha")
 	must(execute("remove", a))
 	must(run("sync"))

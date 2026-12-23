@@ -76,7 +76,7 @@ func scan(root string, rules []ignoreRule) ([]*record, error) {
 			return e
 		}
 		if d.IsDir() {
-			if isIgnored(root, p, true, rules) || (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), ".git") {
+			if isIgnored(root, p, true, rules) || (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), legacyHome) || strings.EqualFold(d.Name(), ".git") {
 				return filepath.SkipDir
 			}
 			return nil

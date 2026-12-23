@@ -26,7 +26,9 @@ const paddle = "paddleocr-vl-1.5"
 func detectorReady() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if exec.CommandContext(ctx, "python", "-P", "-c", paddleScript, "detector").Run() != nil {
+	cmd := exec.CommandContext(ctx, "python", "-P", "-c", paddleScript, "detector")
+	cmd.Env = append(cmd.Environ(), ocrModelEnv())
+	if cmd.Run() != nil {
 		fmt.Fprintln(os.Stderr, "WARN: standalone image OCR disabled. Check PP-OCRv5_mobile_det.onnx, onnxruntime and opencv-python-headless. PDF OCR is unaffected.")
 		return false
 	}
@@ -69,13 +71,13 @@ except ImportError:
 			}
 		}
 	} else {
-		dir := os.Getenv("KOMDIT_OCR_MODEL")
+		dir := setting("OCR_MODEL")
 		weights, _ := filepath.Glob(filepath.Join(dir, "*.safetensors"))
 		if len(weights) == 0 {
-			reason = "check KOMDIT_OCR_MODEL: missing safetensors"
+			reason = "check MDMAN_OCR_MODEL: missing safetensors"
 		}
 		if info, err := os.Stat(filepath.Join(dir, "config.json")); err != nil || !info.Mode().IsRegular() {
-			reason = "check KOMDIT_OCR_MODEL: missing config.json"
+			reason = "check MDMAN_OCR_MODEL: missing config.json"
 		}
 	}
 	if reason != "" {
@@ -89,8 +91,8 @@ func converter(path string) string {
 	ctx := tm.NewContext()
 	ctx.Set("ext", strings.ToLower(filepath.Ext(path)))
 	ctx.Set("image", imageFile(path))
-	ctx.Set("ocr", os.Getenv("KOMDIT_OCR_MODEL") != "")
-	ctx.Set("caption", os.Getenv("KOMDIT_IMAGE_MODEL") != "")
+	ctx.Set("ocr", setting("OCR_MODEL") != "")
+	ctx.Set("caption", setting("IMAGE_MODEL") != "")
 	for _, route := range []struct {
 		name  string
 		graph *tm.Graph

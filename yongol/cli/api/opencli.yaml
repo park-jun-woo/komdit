@@ -1,39 +1,41 @@
 opencliVersion: 1.0.0-alpha.16
 info:
-  title: komdit
+  title: mdman
   version: "0.1.3"
-  binary: komdit
+  binary: mdman
   summary: 문서 폴더를 검색용 Markdown으로 동기화합니다.
   description: |-
     원본은 그대로 두고 검색용 Markdown을 작업 폴더의 docs에 모읍니다.
-    동기화 기록과 본문 캐시는 .komdit에 저장됩니다.
+    동기화 기록과 본문 캐시는 .mdman에 저장됩니다.
+    이전 이름인 Komdit으로 만든 .komdit 색인은 옮기지 않고 그대로 이어서 씁니다.
+    .mdman과 .komdit이 함께 있으면 변경 없이 오류로 종료합니다.
 
     처음 사용하기 (PowerShell, 빈 작업 폴더에서)
-      komdit init --source 'D:\회사 자료'
-      komdit sync
-      komdit status
+      mdman init --source 'D:\회사 자료'
+      mdman sync
+      mdman status
 
-    기존 색인은 같은 작업 폴더에서 komdit sync로 이어서 처리합니다.
+    기존 색인은 같은 작업 폴더에서 mdman sync로 이어서 처리합니다.
     검색 제외  작업 폴더의 .kmdignore에 *.xlsx 같은 패턴을 한 줄씩 작성합니다.
-    여러 폴더 관리  komdit help source
-    로컬 OCR 설정  komdit help sync
-    설치와 검색 예시  https://github.com/park-jun-woo/komdit#readme
+    여러 폴더 관리  mdman help source
+    로컬 OCR 설정  mdman help sync
+    설치와 검색 예시  https://github.com/park-jun-woo/mdman#readme
 commands:
-  "komdit init":
+  "mdman init":
     kind: action
     summary: 검색 색인을 초기화한다.
     description: |-
-      현재 폴더에 docs와 .komdit을 한 번만 만듭니다.
+      현재 폴더에 docs와 .mdman을 한 번만 만듭니다.
       처음부터 제외할 파일이 있으면 첫 sync 전에 이 폴더에 .kmdignore를 작성하세요.
       --source를 생략하면 현재 폴더가 원본입니다. 다른 폴더도 여러 번 지정할 수 있습니다.
 
-        komdit init --source 'D:\계약' --source 'H:\내 드라이브\공고'
-        komdit sync
+        mdman init --source 'D:\계약' --source 'H:\내 드라이브\공고'
+        mdman sync
 
-      이미 초기화했다면 komdit source add로 원본을 추가하세요.
+      이미 초기화했다면 mdman source add로 원본을 추가하세요.
     flags:
       - {name: source, type: string, variadic: true, default: ".", summary: 원본 문서 폴더}
-  "komdit sync":
+  "mdman sync":
     kind: action
     summary: 문서 변경 사항을 반영한다.
     description: |-
@@ -42,12 +44,12 @@ commands:
       한 줄에 패턴 하나를 적습니다. 예시로 *.xlsx, !공개용.xlsx, 백업/ 등이 있습니다.
       마지막으로 일치한 패턴을 적용합니다. 경로 구분자는 Windows에서도 /입니다.
       대소문자를 구분하지 않으며 제외한 폴더는 순회하지 않습니다.
-      전체 동기화에서 기존 MD는 .komdit/inactive로 이동하고 제외 해제 후 복원합니다.
+      전체 동기화에서 기존 MD는 .mdman/inactive로 이동하고 제외 해제 후 복원합니다.
       --retry-only는 제외 항목을 건너뛰며 MD 이동과 복원은 수행하지 않습니다.
-      중단 후 같은 작업 폴더와 설정에서 komdit sync를 다시 실행하세요.
+      중단 후 같은 작업 폴더와 설정에서 mdman sync를 다시 실행하세요.
       저장한 결과는 재사용합니다. deferred는 원본이 그대로인 실패 파일과
       OCR 결과가 없는 기존 PDF를 새 문서 뒤로 미룬 건수입니다.
-      komdit sync --retry-only 는 status에 나온 실패·경고 파일만 재시도합니다.
+      mdman sync --retry-only 는 status에 나온 실패·경고 파일만 재시도합니다.
       새 파일과 정상 파일은 검사하지 않습니다. 이동·변경된 원본은 일반 sync로 반영하세요.
       PDF와 이미지 OCR에는 파일 처리 시간과 워커 응답 대기 시간 제한이 없습니다.
       OCR 재시도에는 기존 모델 설정이 필요합니다. PDF는 저장된 쪽을 건너뛰며,
@@ -71,11 +73,11 @@ commands:
       출력이 잘리면 단독 처리와 해상도 조정을 먼저 시도하고 마지막에 최대 두 단계로 나눕니다.
 
       OCR 처리량 선택 (첫 동기화와 재동기화 공통)
-        komdit sync                         기본 자동, 최대 4장
-        komdit sync --serial                한 장씩
-        komdit sync --parallel 2            최대 2장씩
-        komdit sync --retry-only --serial
-        komdit sync --retry-only --parallel 2
+        mdman sync                         기본 자동, 최대 4장
+        mdman sync --serial                한 장씩
+        mdman sync --parallel 2            최대 2장씩
+        mdman sync --retry-only --serial
+        mdman sync --retry-only --parallel 2
 
       --serial과 --parallel N은 함께 쓸 수 없습니다. N은 양의 정수입니다.
       한 모델이 동시에 읽을 이미지·프레임·PDF 쪽의 최대 개수이며 CPU 작업 수가 아닙니다.
@@ -89,40 +91,41 @@ commands:
       원하는 옵션으로 다시 실행하세요. 저장된 결과는 재사용하며 watch는 기본 자동입니다.
 
       선택 사항 · 로컬 이미지 설명 (PowerShell)
-        $env:KOMDIT_IMAGE_MODEL = 'C:\Models\Qwen3-VL-8B-Instruct'
-        $env:KOMDIT_IMAGE_PARALLEL = '1'
-        komdit sync
+        $env:MDMAN_IMAGE_MODEL = 'C:\Models\Qwen3-VL-8B-Instruct'
+        $env:MDMAN_IMAGE_PARALLEL = '1'
+        mdman sync
 
       글자가 없는 독립 이미지도 설명합니다. 설명 배치는 기본 1, 범위 1~8이며
       GPU 여유량 제한이 있습니다. OCR 병렬 옵션과 독립적입니다.
       이미지 설명과 OCR은 모두 선택 기능이며 모델을 자동 다운로드하지 않습니다.
       Qwen3-VL-8B-Instruct와 PaddleOCR-VL-1.5를 각각 권장합니다.
-      다른 모델의 호환성은 보장하지 않습니다. 기존 OCR 경로는 KOMDIT_OCR_MODEL에 지정하세요.
+      다른 모델의 호환성은 보장하지 않습니다. 기존 OCR 경로는 MDMAN_OCR_MODEL에 지정하세요.
+      MDMAN_* 환경변수가 없으면 이전 이름인 KOMDIT_* 값을 읽습니다.
 
       선택 사항 · 로컬 OCR (PowerShell)
-        $env:KOMDIT_OCR_MODEL = 'C:\Models\PaddleOCR-VL-1.5'
-        $env:KOMDIT_OCR_MIN_LINES = '3'
-        komdit sync
-        komdit status
+        $env:MDMAN_OCR_MODEL = 'C:\Models\PaddleOCR-VL-1.5'
+        $env:MDMAN_OCR_MIN_LINES = '3'
+        mdman sync
+        mdman status
 
       OCR은 기본으로 꺼져 있습니다. 모델 경로를 지정하면 모든 원본 폴더에 적용됩니다.
       흰 화면을 제외하고 글자가 없는 PDF 쪽도 OCR합니다. 독립 이미지는 기본 3줄부터
       문서 형태를 검사합니다. 4는 3줄까지 제외하며 0은 이미지 선별을 끕니다.
       GPU와 Python 환경, 이미지 검출기 설치는 README를 참고하세요.
-      WARN이 표시되면 OCR 생략 여부를 확인하세요. 실패 목록은 komdit status로 봅니다.
+      WARN이 표시되면 OCR 생략 여부를 확인하세요. 실패 목록은 mdman status로 봅니다.
     flags:
       - {name: serial, type: boolean, summary: OCR을 한 장씩 처리한다.}
       - {name: parallel, type: integer, summary: OCR 한 번에 묶을 최대 장수 N을 지정한다.}
       - {name: retry-only, type: boolean, summary: 색인에 기록된 부분 성공·실패 및 경고 파일만 다시 처리한다.}
-  "komdit watch":
+  "mdman watch":
     kind: action
     summary: 문서 변경을 주기적으로 반영한다.
     description: |-
       매 주기마다 작업 폴더의 .kmdignore를 다시 읽습니다.
       지금 동기화하고 매번 완료 후 30초 기다렸다가 다시 검사합니다.
       Ctrl+C로 종료합니다. 설정을 바꾸면 같은 작업 폴더에서 다시 시작하세요.
-      OCR 설정과 중단 복구는 komdit help sync를 참고하세요.
-  "komdit status":
+      OCR 설정과 중단 복구는 mdman help sync를 참고하세요.
+  "mdman status":
     kind: action
     summary: 최근 동기화 상태를 표시한다.
     description: |-
@@ -132,41 +135,41 @@ commands:
         partial  일부만 검색 가능. sync --retry-only로 재시도하세요.
         skipped  변환 전 제외. 경로와 제외 사유를 표시합니다.
         empty    OCR 선별에서 제외되었거나 읽은 내용이 없음
-        failed   변환 실패. 원인을 해결하고 komdit sync를 다시 실행하세요.
+        failed   변환 실패. 원인을 해결하고 mdman sync를 다시 실행하세요.
         deleted  원본이 사라졌거나 추적이 종료됨
-      등록된 원본 폴더는 komdit source list로 확인합니다.
-  komdit source:
+      등록된 원본 폴더는 mdman source list로 확인합니다.
+  mdman source:
     kind: group
     summary: 원본 폴더를 관리한다.
     description: |-
       초기화한 작업 폴더에서 원본을 관리합니다.
-        komdit source list
-        komdit source add 'D:\계약'
-        komdit sync
-        komdit source remove 'D:\계약'
+        mdman source list
+        mdman source add 'D:\계약'
+        mdman sync
+        mdman source remove 'D:\계약'
 
-      추적을 중단하면 기존 사본은 .komdit/inactive에 보관하며 원본은 유지합니다.
-  komdit source add:
+      추적을 중단하면 기존 사본은 .mdman/inactive에 보관하며 원본은 유지합니다.
+  mdman source add:
     kind: action
     summary: 원본 폴더를 추가한다.
     description: |-
       원본 폴더 하나를 등록합니다. 등록 후 동기화해야 사본이 생성됩니다.
-        komdit source add 'D:\계약'
-        komdit sync
+        mdman source add 'D:\계약'
+        mdman sync
     args:
       - {name: source, type: string, required: true}
-  komdit source remove:
+  mdman source remove:
     kind: action
     summary: 원본 폴더 추적을 중단하고 사본을 보관한다.
     description: |-
-      등록된 폴더의 추적을 중단합니다. 원본은 유지하고 사본은 .komdit/inactive로 옮깁니다.
-        komdit source list
-        komdit source remove 'D:\계약'
+      등록된 폴더의 추적을 중단합니다. 원본은 유지하고 사본은 .mdman/inactive로 옮깁니다.
+        mdman source list
+        mdman source remove 'D:\계약'
     args:
       - {name: source, type: string, required: true}
-  komdit source list:
+  mdman source list:
     kind: action
     summary: 현재 관리 중인 폴더를 표시한다.
     description: |-
       현재 색인에 등록된 원본 폴더 경로를 나열합니다.
-        komdit source list
+        mdman source list

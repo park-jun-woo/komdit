@@ -17,14 +17,14 @@ import (
 )
 
 func TestDelayedImageReply(t *testing.T) {
-	if os.Getenv("KOMDIT_TEST_SLEEP") == "1" {
+	if os.Getenv("MDMAN_TEST_SLEEP") == "1" {
 		time.Sleep(200 * time.Millisecond)
 		fmt.Println(`{"page":"image"}`)
 		fmt.Println(`{"done":true}`)
 		return
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestDelayedImageReply$")
-	cmd.Env = append(os.Environ(), "KOMDIT_TEST_SLEEP=1")
+	cmd.Env = append(os.Environ(), "MDMAN_TEST_SLEEP=1")
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestDelayedImageReply(t *testing.T) {
 }
 
 func TestResumeAfterCheckpoint(t *testing.T) {
-	if os.Getenv("KOMDIT_TEST_INTERRUPT") == "1" {
+	if os.Getenv("MDMAN_TEST_INTERRUPT") == "1" {
 		db, e := sql.Open("sqlite", home+"/index.db")
 		if e != nil {
 			t.Fatal(e)
@@ -56,7 +56,7 @@ func TestResumeAfterCheckpoint(t *testing.T) {
 		t.Fatalf("expected interruption: %v", err)
 	}
 	t.Chdir(t.TempDir())
-	t.Setenv("KOMDIT_OCR_MODEL", "")
+	t.Setenv("MDMAN_OCR_MODEL", "")
 	if err := run("init"); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestResumeAfterCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestResumeAfterCheckpoint$")
-	cmd.Env = append(os.Environ(), "KOMDIT_TEST_INTERRUPT=1")
+	cmd.Env = append(os.Environ(), "MDMAN_TEST_INTERRUPT=1")
 	out, err := cmd.CombinedOutput()
 	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 23 {
 		t.Fatalf("%v %s", err, out)
@@ -99,7 +99,7 @@ func TestResumeAfterCheckpoint(t *testing.T) {
 
 func TestMinOCRLines(t *testing.T) {
 	for raw, want := range map[string]int{"": 3, "0": 0, "4": 4, "-1": -1, "bad": -1} {
-		t.Setenv("KOMDIT_OCR_MIN_LINES", raw)
+		t.Setenv("MDMAN_OCR_MIN_LINES", raw)
 		got, err := minOCRLines()
 		if (err != nil) != (want < 0) || err == nil && got != want {
 			t.Fatalf("%q: %d %v", raw, got, err)
@@ -108,7 +108,7 @@ func TestMinOCRLines(t *testing.T) {
 }
 
 func TestImageCacheByMinimum(t *testing.T) {
-	t.Setenv("KOMDIT_OCR_MODEL", "test")
+	t.Setenv("MDMAN_OCR_MODEL", "test")
 	path := t.TempDir() + "/test.jpg"
 	if err := os.WriteFile(path, []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestImageCacheByMinimum(t *testing.T) {
 }
 
 func TestOCRWindow(t *testing.T) {
-	t.Setenv("KOMDIT_OCR_MODEL", "test")
+	t.Setenv("MDMAN_OCR_MODEL", "test")
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -221,7 +221,7 @@ func TestDeferredRetries(t *testing.T) {
 }
 
 func TestPDFFallbackWarning(t *testing.T) {
-	t.Setenv("KOMDIT_OCR_MODEL", "test")
+	t.Setenv("MDMAN_OCR_MODEL", "test")
 	path := t.TempDir() + "/test.pdf"
 	if err := os.WriteFile(path, []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)

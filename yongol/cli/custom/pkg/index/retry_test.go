@@ -8,7 +8,7 @@ import (
 
 func TestRetryOnly(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("KOMDIT_OCR_MODEL", "")
+	t.Setenv("MDMAN_OCR_MODEL", "")
 	must := func(err error) {
 		t.Helper()
 		if err != nil {

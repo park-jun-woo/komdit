@@ -9,8 +9,8 @@ import (
 
 func TestWorkspaceIgnore(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("KOMDIT_OCR_MODEL", "")
-	t.Setenv("KOMDIT_IMAGE_MODEL", "")
+	t.Setenv("MDMAN_OCR_MODEL", "")
+	t.Setenv("MDMAN_IMAGE_MODEL", "")
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -47,7 +47,7 @@ func TestWorkspaceIgnore(t *testing.T) {
 	if _, err = os.Stat("docs/000001.md"); !os.IsNotExist(err) {
 		t.Fatal("still searchable")
 	}
-	_, err = os.Stat(".komdit/inactive/000001.md")
+	_, err = os.Stat(".mdman/inactive/000001.md")
 	must(err)
 	_, err = os.Stat(first)
 	must(err)

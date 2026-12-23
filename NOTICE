@@ -1,8 +1,8 @@
-Komdit
+MDMan (formerly Komdit)
 Copyright (c) 2026 Park Jun Woo
-https://github.com/park-jun-woo/komdit
+https://github.com/park-jun-woo/mdman
 
-Komdit is distributed under the MIT License. See LICENSE.
+MDMan is distributed under the MIT License. See LICENSE.
 
 Third-party software
 --------------------
@@ -10,15 +10,15 @@ The Windows amd64 build uses the Go runtime and the modules listed below.
 Upstream licenses and notices apply to their respective components.
 Local replacements are identified by repository and commit.
 The go-fast family of modules is covered separately in GO-FAST-NOTICES.txt.
-Keep LICENSE, NOTICE and GO-FAST-NOTICES.txt together when distributing Komdit.
+Keep LICENSE, NOTICE and GO-FAST-NOTICES.txt together when distributing MDMan.
 
 Optional external converters
 ----------------------------
 MarkItDown (https://github.com/microsoft/markitdown) and unhwp
 (https://github.com/iyulab/unhwp) are invoked as separately installed
-programs. They are not bundled with komdit.exe.
+programs. They are not bundled with mdman.exe.
 
-=== Go go1.27.4 / LICENSE ===
+=== Go go1.27.5 / LICENSE ===
 Copyright 2009 The Go Authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -542,7 +542,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== github.com/tangine/tangstd/go d71c813448035a0955ba0f019969f3c0759a1af5 / LICENSE ===
+=== github.com/tangine/tangstd/go a0e08a177c4f462e3c688ebecac9de9a45d12665 / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -565,7 +565,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/tangine/tangstd/go d71c813448035a0955ba0f019969f3c0759a1af5 / NOTICE ===
+=== github.com/tangine/tangstd/go a0e08a177c4f462e3c688ebecac9de9a45d12665 / NOTICE ===
 tangstd
 Copyright (c) 2026 park-jun-woo
 
@@ -585,41 +585,13 @@ Their transitive dependencies are distributed under their own licenses.
 * github.com/tangine/tangine/go  (tangine engine core)
     License:     MIT
     Copyright:   Copyright (c) 2026 park-jun-woo
-    URL:         https://github.com/park-jun-woo/tangine
+    URL:         https://github.com/tangine/tangine
 
-* github.com/aws/aws-sdk-go-v2  v1.41.5
-  github.com/aws/aws-sdk-go-v2/config  v1.32.14
-  github.com/aws/aws-sdk-go-v2/service/s3  v1.99.0
-    License:     Apache-2.0
-    Copyright:   Copyright 2015 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-                 Copyright 2014-2015 Stripe, Inc.
-    URL:         https://github.com/aws/aws-sdk-go-v2
-    Used by:     file, storage
-
-* github.com/aws/smithy-go  v1.24.2
-    License:     Apache-2.0
-    Copyright:   Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
-    URL:         https://github.com/aws/smithy-go
-    Used by:     file, storage tests (test-only; also a transitive dependency of aws-sdk-go-v2)
-
-* github.com/disintegration/imaging  v1.6.2
-    License:     MIT
-    Copyright:   Copyright (c) 2012 Grigory Dryapak
-    URL:         https://github.com/disintegration/imaging
-    Used by:     image
-
-* github.com/gin-gonic/gin  v1.12.0
-    License:     MIT
-    Copyright:   Copyright (c) 2014 Manuel Martínez-Almeida
-    URL:         https://github.com/gin-gonic/gin
-    Used by:     auth
-
-* github.com/golang-jwt/jwt/v5  v5.3.1
-    License:     MIT
-    Copyright:   Copyright (c) 2012 Dave Grijalva
-                 Copyright (c) 2021 golang-jwt maintainers
-    URL:         https://github.com/golang-jwt/jwt
-    Used by:     auth
+* golang.org/x/image  v0.48.0
+    License:     BSD-3-Clause
+    Copyright:   Copyright 2009 The Go Authors.
+    URL:         https://golang.org/x/image
+    Used by:     image (draw, bmp, tiff)
 
 * github.com/gosimple/slug  v1.15.0
     License:     MPL-2.0
@@ -627,58 +599,70 @@ Their transitive dependencies are distributed under their own licenses.
     Used by:     text
     Source code of this MPL-2.0 module is available at the URL above.
 
-* github.com/jackc/pgx/v5  v5.9.2
-    License:     MIT
-    Copyright:   Copyright (c) 2013-2021 Jack Christensen
-    URL:         https://github.com/jackc/pgx
-    Used by:     pgtypex
-
 * github.com/microcosm-cc/bluemonday  v1.0.27
     License:     BSD-3-Clause
     Copyright:   Copyright (c) 2014, David Kitchen <david@buro9.com>
     URL:         https://github.com/microcosm-cc/bluemonday
     Used by:     text
 
-* github.com/oapi-codegen/runtime  v1.4.0
-    License:     Apache-2.0
-    URL:         https://github.com/oapi-codegen/runtime
-    Used by:     pgtypex
+* go.yaml.in/yaml/v3 v3.0.6
+    Used by:     diagnostic
 
-* github.com/pquerna/otp  v1.5.0
-    License:     Apache-2.0
-    Copyright:   Copyright (c) 2014, Paul Querna
-    URL:         https://github.com/pquerna/otp
-    Used by:     crypto
+This inventory covers direct Go imports after the Go library split.
+The native ports have their own dependency sets. See py/NOTICE,
+py/pyproject.toml, c/Makefile, ts/package.json and rust/Cargo.toml.
+When shipping a binary, check the resolved dependencies of that build.
 
-* go.opentelemetry.io/otel  v1.40.0
-    License:     Apache-2.0
-    URL:         https://github.com/open-telemetry/opentelemetry-go
-    Used by:     queue
+Go YAML
+-------
+The YAML module uses MIT for the libyaml port and Apache-2.0 for other
+files as detailed in its LICENSE. Its upstream NOTICE follows.
 
-* golang.org/x/crypto  v0.50.0
-    License:     BSD-3-Clause
-    Copyright:   Copyright 2009 The Go Authors.
-    URL:         https://golang.org/x/crypto
-    Used by:     auth
+Copyright 2011-2016 Canonical Ltd.
 
-Apache-2.0 NOTICE files of the modules above, reproduced as required:
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
 
-  aws/aws-sdk-go-v2 (NOTICE.txt):
-    AWS SDK for Go
-    Copyright 2015 Amazon.com, Inc. or its affiliates. All Rights Reserved.
-    Copyright 2014-2015 Stripe, Inc.
+    http://www.apache.org/licenses/LICENSE-2.0
 
-  aws/smithy-go (NOTICE):
-    Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 
-  pquerna/otp (NOTICE):
-    otp
-    Copyright (c) 2014, Paul Querna
+--- golang.org/x/image LICENSE ---
 
-    This product includes software developed by
-    Paul Querna (http://paul.querna.org/).
+Copyright 2009 The Go Authors.
 
-=== github.com/tangine/tangweb/go 5638e502fd5aa162dd6df5986088c88a1b7892c9 / LICENSE ===
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+=== github.com/tangine/tangweb/go b8222d1088e7daae2bd7ee5ad675c151b8ed015a / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -701,7 +685,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/tangine/tangweb/go 5638e502fd5aa162dd6df5986088c88a1b7892c9 / NOTICE ===
+=== github.com/tangine/tangweb/go b8222d1088e7daae2bd7ee5ad675c151b8ed015a / NOTICE ===
 tangweb
 Copyright (c) 2026 park-jun-woo
 
@@ -709,7 +693,7 @@ This product is licensed under the MIT License. See the LICENSE file for the
 full license text.
 
 ================================================================================
-This product includes software developed by third parties.
+The Go modules below are dependencies. Their licenses remain separate.
 ================================================================================
 
 --------------------------------------------------------------------------------
@@ -723,7 +707,78 @@ Their transitive dependencies are distributed under their own licenses.
     Copyright:   Copyright (c) 2026 park-jun-woo
     URL:         https://github.com/tangine/tangine
 
-=== github.com/tangine/tangine/go fd76b9130eff14019c3be1d0f9c53469206ad03e / LICENSE ===
+Source lineage (see go/codebook.yaml)
+pagination traces back to ssac. Client description draws on nisabit.
+
+Indirect Go dependency of the main module: go.yaml.in/yaml/v3 v3.0.6
+The following LICENSE and NOTICE are reproduced from that version.
+
+
+This project is covered by two different licenses: MIT and Apache.
+
+#### MIT License ####
+
+The following files were ported to Go from C files of libyaml, and thus
+are still covered by their original MIT license, with the additional
+copyright staring in 2011 when the project was ported over:
+
+    apic.go emitterc.go parserc.go readerc.go scannerc.go
+    writerc.go yamlh.go yamlprivateh.go
+
+Copyright (c) 2006-2010 Kirill Simonov
+Copyright (c) 2006-2011 Kirill Simonov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+### Apache License ###
+
+All the remaining project files are covered by the Apache license:
+
+Copyright (c) 2011-2019 Canonical Ltd
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Copyright 2011-2016 Canonical Ltd.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+=== github.com/tangine/tangine/go 935012e55dbb687f167de30527d90f248053c4cf / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -746,7 +801,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/tangine/tangine/go fd76b9130eff14019c3be1d0f9c53469206ad03e / NOTICE ===
+=== github.com/tangine/tangine/go 935012e55dbb687f167de30527d90f248053c4cf / NOTICE ===
 tangine (Go)
 Copyright (c) 2026 park-jun-woo
 
@@ -3059,7 +3114,7 @@ SOFTWARE.
   github.com/denormal/go-gitignore (MIT License)
   https://github.com/boyter/gocodewalker
   Copyright (c) 2016 Denormal Limited
-  Used in Komdit for the .kmdignore pattern model (negation, anchoring,
+  Used in MDMan for the .kmdignore pattern model (negation, anchoring,
   directory-only), recursive "**" matching, and last-match-wins evaluation.
   The lexer/parser and the fnmatch dependency were not taken; matching was
   rewritten to follow the gitignore spec.

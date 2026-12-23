@@ -72,13 +72,13 @@ func addCaption(r *record, body string, c captionResult) string {
 	return body + "\n\n" + extra
 }
 func imageParallel() (int, error) {
-	raw := strings.TrimSpace(os.Getenv("KOMDIT_IMAGE_PARALLEL"))
+	raw := strings.TrimSpace(setting("IMAGE_PARALLEL"))
 	if raw == "" {
 		return 1, nil
 	}
 	n, e := strconv.Atoi(raw)
 	if e != nil || n < 1 || n > 8 {
-		return 0, errors.New("KOMDIT_IMAGE_PARALLEL must be 1..8")
+		return 0, errors.New("MDMAN_IMAGE_PARALLEL must be 1..8")
 	}
 	return n, nil
 }
@@ -117,7 +117,7 @@ func (c *captioner) prepare(tx *sql.Tx, now []*record, checkpoint func() (*sql.T
 			if strings.Contains(err.Error(), "exceeds GPU estimate") && c.parallel > 1 {
 				return nil, tx, err
 			}
-			fmt.Fprintf(os.Stderr, "WARN: check KOMDIT_IMAGE_MODEL, CUDA/BF16 and Python dependencies: %v\n", err)
+			fmt.Fprintf(os.Stderr, "WARN: check MDMAN_IMAGE_MODEL, CUDA/BF16 and Python dependencies: %v\n", err)
 			for _, r := range queue {
 				result[r.digest] = captionResult{err: err}
 			}
@@ -141,7 +141,7 @@ func (c *captioner) prepare(tx *sql.Tx, now []*record, checkpoint func() (*sql.T
 			}
 			if err != nil {
 				if c.worker.cmd == nil || strings.Contains(err.Error(), "OutOfMemoryError") {
-					return nil, tx, fmt.Errorf("image description stopped, check worker and KOMDIT_IMAGE_PARALLEL: %w", err)
+					return nil, tx, fmt.Errorf("image description stopped, check worker and MDMAN_IMAGE_PARALLEL: %w", err)
 				}
 				result[r.digest] = captionResult{err: err}
 				continue

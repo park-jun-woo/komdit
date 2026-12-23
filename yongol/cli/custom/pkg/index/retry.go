@@ -41,7 +41,7 @@ func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*
 	if len(targets) == 0 {
 		return 0, nil, nil
 	}
-	enabled := os.Getenv("KOMDIT_OCR_MODEL") != ""
+	enabled := setting("OCR_MODEL") != ""
 	lines, err := minOCRLines()
 	if enabled && err != nil {
 		return 0, nil, err
@@ -63,11 +63,11 @@ func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*
 
 func retrySource(old *record, roots []string, ready bool) (*record, error) {
 	if !belongsToAny(roots, old.path) {
-		return nil, errors.New("outside current sources; run komdit sync")
+		return nil, errors.New("outside current sources; run mdman sync")
 	}
 	engine := converter(old.path)
-	if strings.Contains(old.reason, "WARN: image description") && os.Getenv("KOMDIT_IMAGE_MODEL") == "" {
-		return nil, errors.New("restore KOMDIT_IMAGE_MODEL before retrying")
+	if strings.Contains(old.reason, "WARN: image description") && setting("IMAGE_MODEL") == "" {
+		return nil, errors.New("restore MDMAN_IMAGE_MODEL before retrying")
 	}
 	if engine == "" || verdict(unavailableRetryGraph, "ready", ready, "required", engine == paddle || strings.HasPrefix(old.reason, "WARN: OCR") || strings.HasPrefix(old.reason, "OCR:")) {
 		return nil, errors.New("restore OCR settings before retrying")
@@ -84,14 +84,14 @@ func retrySource(old *record, roots []string, ready bool) (*record, error) {
 		return nil, err
 	}
 	if filepath.Clean(old.path) != real {
-		return nil, errors.New("source path changed; run komdit sync")
+		return nil, errors.New("source path changed; run mdman sync")
 	}
 	r, err := inspect(old.path)
 	if err != nil {
 		return nil, err
 	}
 	if r.digest != old.digest {
-		return nil, errors.New("source changed; run komdit sync")
+		return nil, errors.New("source changed; run mdman sync")
 	}
 	r.id, r.state, r.retried = old.id, old.state, true
 	r.skip = verdict(skipPermanentGraph, "permanent", strings.HasPrefix(old.reason, "PERMANENT: "), "changed", false, "moved", false, "manual", true)

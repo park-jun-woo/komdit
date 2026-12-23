@@ -1,11 +1,11 @@
 apiVersion: yongol/v1
 kind: Project
 metadata:
-  name: "komdit"
+  name: "mdman"
   version: "0.1.3"
 roles: []
 backend:
-  module: "komdit/generated"
+  module: "mdman/generated"
   controller: opencli
   tangdown: ko
 frontend:

@@ -4,30 +4,30 @@ features:
     desc: 지정한 원본 폴더의 레거시 문서를 추적한다.
     ops:
       - op: Init
-        path: "komdit init"
+        path: "mdman init"
         desc: 검색 색인을 초기화한다.
         public: true
       - op: Sync
-        path: "komdit sync"
+        path: "mdman sync"
         desc: 문서 변경 사항을 반영한다.
         public: true
       - op: Watch
-        path: "komdit watch"
+        path: "mdman watch"
         desc: 문서 변경을 주기적으로 반영한다.
         public: true
       - op: Status
-        path: "komdit status"
+        path: "mdman status"
         desc: 최근 동기화 상태를 표시한다.
         public: true
       - op: SourceAdd
-        path: "komdit source add"
+        path: "mdman source add"
         desc: 원본 폴더를 추가한다.
         public: true
       - op: SourceRemove
-        path: "komdit source remove"
+        path: "mdman source remove"
         desc: 원본 폴더 추적을 중단하고 사본을 보관한다.
         public: true
       - op: SourceList
-        path: "komdit source list"
+        path: "mdman source list"
         desc: 현재 관리 중인 폴더를 표시한다.
         public: true
