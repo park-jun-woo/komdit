@@ -11,38 +11,38 @@ import (
 	"testing"
 )
 
-// No test in this package may connect to the Pyeonjeon server of the caller.
-func init() { os.Unsetenv("PYEONJEON_CLIENT_URL") }
+// No test in this package may connect to the Tongmun server of the caller.
+func init() { os.Unsetenv("TONGMUN_CLIENT_URL") }
 
-type pyeonjeonSent struct {
+type tongmunSent struct {
 	outcome string
 	counts  map[string]int64
 }
 
-type fakePyeonjeon struct {
+type fakeTongmun struct {
 	starts, closes int
-	sent           []pyeonjeonSent
+	sent           []tongmunSent
 	failure        error // passed to warn on start and on every report
 	warn           func(error)
 	onClose        func()
 }
 
-func (f *fakePyeonjeon) Report(outcome string, counts map[string]int64) {
-	f.sent = append(f.sent, pyeonjeonSent{outcome, maps.Clone(counts)})
+func (f *fakeTongmun) Report(outcome string, counts map[string]int64) {
+	f.sent = append(f.sent, tongmunSent{outcome, maps.Clone(counts)})
 	clear(counts) // The SDK owns the map; changing it must not affect watch.
 	if f.failure != nil {
 		f.warn(f.failure)
 	}
 }
 
-func (f *fakePyeonjeon) Close() {
+func (f *fakeTongmun) Close() {
 	f.closes++
 	if f.onClose != nil {
 		f.onClose()
 	}
 }
 
-func (f *fakePyeonjeon) expect(t *testing.T, n int, outcome string, counts map[string]int64) {
+func (f *fakeTongmun) expect(t *testing.T, n int, outcome string, counts map[string]int64) {
 	t.Helper()
 	if len(f.sent) != n {
 		t.Fatalf("reports=%d want %d: %v", len(f.sent), n, f.sent)
@@ -52,12 +52,12 @@ func (f *fakePyeonjeon) expect(t *testing.T, n int, outcome string, counts map[s
 	}
 }
 
-func useFakePyeonjeon(t *testing.T) *fakePyeonjeon {
+func useFakeTongmun(t *testing.T) *fakeTongmun {
 	t.Helper()
-	f := new(fakePyeonjeon)
-	original := startPyeonjeon
-	t.Cleanup(func() { startPyeonjeon = original })
-	startPyeonjeon = func(_ context.Context, warn func(error)) pyeonjeonReporter {
+	f := new(fakeTongmun)
+	original := startTongmun
+	t.Cleanup(func() { startTongmun = original })
+	startTongmun = func(_ context.Context, warn func(error)) tongmunReporter {
 		f.starts++
 		f.warn = warn
 		if f.failure != nil {
@@ -68,9 +68,9 @@ func useFakePyeonjeon(t *testing.T) *fakePyeonjeon {
 	return f
 }
 
-// pyeonjeonWorkspace initializes an index in a new working folder and returns its
+// tongmunWorkspace initializes an index in a new working folder and returns its
 // source folder.
-func pyeonjeonWorkspace(t *testing.T) string {
+func tongmunWorkspace(t *testing.T) string {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("MDMAN_OCR_MODEL", "")
@@ -82,7 +82,7 @@ func pyeonjeonWorkspace(t *testing.T) string {
 	return source
 }
 
-func pyeonjeonFile(t *testing.T, dir, name, body string) {
+func tongmunFile(t *testing.T, dir, name, body string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func watchOnce() error {
 	return watch(context.Background())
 }
 
-func pyeonjeonStderr(t *testing.T, fn func()) string {
+func tongmunStderr(t *testing.T, fn func()) string {
 	t.Helper()
 	out, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
 	if err != nil {
@@ -115,10 +115,10 @@ func pyeonjeonStderr(t *testing.T, fn func()) string {
 	return string(raw)
 }
 
-func TestPyeonjeonWatchOptIn(t *testing.T) {
-	source := pyeonjeonWorkspace(t)
-	pyeonjeonFile(t, source, "a.txt", "body")
-	fake := useFakePyeonjeon(t)
+func TestTongmunWatchOptIn(t *testing.T) {
+	source := tongmunWorkspace(t)
+	tongmunFile(t, source, "a.txt", "body")
+	fake := useFakeTongmun(t)
 	check := func() {
 		t.Helper()
 		if err := watchOnce(); err != nil {
@@ -129,7 +129,7 @@ func TestPyeonjeonWatchOptIn(t *testing.T) {
 		}
 	}
 	check()
-	t.Setenv("PYEONJEON_CLIENT_URL", "")
+	t.Setenv("TONGMUN_CLIENT_URL", "")
 	check()
 	if _, err := os.Stat("docs/000001.md"); err != nil {
 		t.Fatal("local sync did not run:", err)
@@ -137,16 +137,16 @@ func TestPyeonjeonWatchOptIn(t *testing.T) {
 
 	// Reading counts here would fail and warn, so silence means no access.
 	t.Chdir(t.TempDir())
-	if text := pyeonjeonStderr(t, func() { startPyeonjeonWatch(context.Background()).report(true, 1) }); text != "" {
+	if text := tongmunStderr(t, func() { startTongmunWatch(context.Background()).report(true, 1) }); text != "" {
 		t.Fatalf("index opened without an address: %q", text)
 	}
 }
 
-func TestPyeonjeonManualCommandsStayLocal(t *testing.T) {
-	source := pyeonjeonWorkspace(t)
-	pyeonjeonFile(t, source, "a.txt", "body")
-	t.Setenv("PYEONJEON_CLIENT_URL", "ws://127.0.0.1:1/ws")
-	fake := useFakePyeonjeon(t)
+func TestTongmunManualCommandsStayLocal(t *testing.T) {
+	source := tongmunWorkspace(t)
+	tongmunFile(t, source, "a.txt", "body")
+	t.Setenv("TONGMUN_CLIENT_URL", "ws://127.0.0.1:1/ws")
+	fake := useFakeTongmun(t)
 	for _, op := range []string{"sync", "retry", "status", "list"} {
 		if err := run(op); err != nil {
 			t.Fatal(op, err)
@@ -166,11 +166,11 @@ func TestPyeonjeonManualCommandsStayLocal(t *testing.T) {
 	}
 }
 
-func TestPyeonjeonWatchReportsCycle(t *testing.T) {
-	source := pyeonjeonWorkspace(t)
-	pyeonjeonFile(t, source, "secret-name.txt", "secret-body")
-	t.Setenv("PYEONJEON_CLIENT_URL", "ws://127.0.0.1:1/ws")
-	fake := useFakePyeonjeon(t)
+func TestTongmunWatchReportsCycle(t *testing.T) {
+	source := tongmunWorkspace(t)
+	tongmunFile(t, source, "secret-name.txt", "secret-body")
+	t.Setenv("TONGMUN_CLIENT_URL", "ws://127.0.0.1:1/ws")
+	fake := useFakeTongmun(t)
 	fake.failure = errors.New("secret-cause")
 	fake.onClose = func() {
 		if lock, err := lockWatch(home); !errors.Is(err, errWatchRunning) {
@@ -183,12 +183,12 @@ func TestPyeonjeonWatchReportsCycle(t *testing.T) {
 	cycle := func() {
 		t.Helper()
 		var err error
-		text := pyeonjeonStderr(t, func() { err = watchOnce() })
+		text := tongmunStderr(t, func() { err = watchOnce() })
 		if err != nil {
 			t.Fatal(err)
 		}
 		// One warning on start and one on report, both without the cause.
-		if strings.Count(text, pyeonjeonWarning+"\n") != 2 || strings.Contains(text, "secret-cause") {
+		if strings.Count(text, tongmunWarning+"\n") != 2 || strings.Contains(text, "secret-cause") {
 			t.Fatal(text)
 		}
 	}
@@ -203,7 +203,7 @@ func TestPyeonjeonWatchReportsCycle(t *testing.T) {
 	fake.expect(t, 2, "success", map[string]int64{"active": 1, "converted": 0})
 
 	// A PDF named .docx fails without starting a converter.
-	pyeonjeonFile(t, source, "secret-bad.docx", "%PDF-1.7 secret-body")
+	tongmunFile(t, source, "secret-bad.docx", "%PDF-1.7 secret-body")
 	cycle()
 	fake.expect(t, 3, "failure", map[string]int64{"active": 1, "failed": 1, "converted": 0})
 	if fake.starts != 3 || fake.closes != 3 {
@@ -211,11 +211,11 @@ func TestPyeonjeonWatchReportsCycle(t *testing.T) {
 	}
 }
 
-func TestPyeonjeonWatchSkipsDuplicates(t *testing.T) {
+func TestTongmunWatchSkipsDuplicates(t *testing.T) {
 	t.Chdir(t.TempDir())
-	pyeonjeonIndex(t, home, "active", "active", "secret-state")
-	fake := new(fakePyeonjeon)
-	w := pyeonjeonWatch{reporter: fake}
+	tongmunIndex(t, home, "active", "active", "secret-state")
+	fake := new(fakeTongmun)
+	w := tongmunWatch{reporter: fake}
 	for i, step := range []struct {
 		ok        bool
 		converted int
@@ -265,11 +265,11 @@ func TestPyeonjeonWatchSkipsDuplicates(t *testing.T) {
 	fake.expect(t, 7, "success", map[string]int64{"active": 1, "missing": 1, "converted": 0})
 }
 
-func TestPyeonjeonWatchUnreadableIndex(t *testing.T) {
+func TestTongmunWatchUnreadableIndex(t *testing.T) {
 	t.Chdir(t.TempDir())
-	pyeonjeonIndex(t, home, "active")
-	fake := new(fakePyeonjeon)
-	w := pyeonjeonWatch{reporter: fake}
+	tongmunIndex(t, home, "active")
+	fake := new(fakeTongmun)
+	w := tongmunWatch{reporter: fake}
 	w.report(true, 0)
 
 	if err := os.Rename(home+"/index.db", home+"/moved.db"); err != nil {
@@ -277,13 +277,13 @@ func TestPyeonjeonWatchUnreadableIndex(t *testing.T) {
 	}
 	// The earlier success must not stay the latest result: a failure without
 	// any count, not even converted, replaces it.
-	if text := pyeonjeonStderr(t, func() { w.report(true, 3) }); text != pyeonjeonWarning+"\n" {
+	if text := tongmunStderr(t, func() { w.report(true, 3) }); text != tongmunWarning+"\n" {
 		t.Fatalf("%q", text)
 	}
 	fake.expect(t, 2, "failure", map[string]int64{})
 
 	// The same unreadable state is warned about again but not sent twice.
-	if text := pyeonjeonStderr(t, func() { w.report(false, 0) }); text != pyeonjeonWarning+"\n" {
+	if text := tongmunStderr(t, func() { w.report(false, 0) }); text != tongmunWarning+"\n" {
 		t.Fatalf("%q", text)
 	}
 	fake.expect(t, 2, "failure", map[string]int64{})
@@ -297,7 +297,7 @@ func TestPyeonjeonWatchUnreadableIndex(t *testing.T) {
 
 	// A failed sync over a readable empty index still has converted.
 	t.Chdir(t.TempDir())
-	pyeonjeonIndex(t, home)
+	tongmunIndex(t, home)
 	w.report(false, 0)
 	fake.expect(t, 4, "failure", map[string]int64{"converted": 0})
 }

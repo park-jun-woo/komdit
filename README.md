@@ -411,25 +411,25 @@ mdman prune --apply
 - `.kmdignore`로 제외하거나 `source remove`로 관리를 중단해 `inactive`로 옮겨진 사본과 변환 캐시는 삭제하지 않습니다. 지원하지 않는 형식이나 제외 폴더로 옮긴 파일은 이동을 확인할 수 없으니 삭제 전에 목록을 확인하세요.
 - 로컬 이미지 분석 설정이 달라진 경우 이동한 이미지를 찾을 수 없으므로 기존 설정을 복원한 뒤 정리하세요. `prune`은 원본 파일을 변경하지 않습니다.
 
-### 선택 기능 · 편전(Pyeonjeon)에 색인 집계 알리기
+### 선택 기능 · 통문(Tongmun)에 색인 집계 알리기
 
-**기본은 독립 실행입니다.** MDMan은 `mdman watch`를 실행할 때 `PYEONJEON_CLIENT_URL`을 명시한 경우에만 [편전(Pyeonjeon)](https://github.com/tangine/pyeonjeon) 서버에 연결합니다. 값이 없으면 연결하지 않습니다. `sync`, `status`, `prune` 등 다른 명령은 이 변수가 설정되어 있어도 연결하지 않습니다. v0.2.1부터 사용할 수 있으며 기존 v0.2.0 ZIP에는 포함되지 않습니다.
+**기본은 독립 실행입니다.** MDMan은 `mdman watch`를 실행할 때 `TONGMUN_CLIENT_URL`을 명시한 경우에만 [통문(Tongmun)](https://github.com/tangine/tongmun) 서버에 연결합니다. 값이 없으면 연결하지 않습니다. `sync`, `status`, `prune` 등 다른 명령은 이 변수가 설정되어 있어도 연결하지 않습니다. v0.2.1부터 사용할 수 있으며 기존 v0.2.0 ZIP에는 포함되지 않습니다.
 
 | 환경변수 | 내용 |
 |---|---|
-| `PYEONJEON_CLIENT_URL` | 편전 서버 주소. 지정해야 연결합니다. |
-| `PYEONJEON_CLIENT_INSTANCE` | 이 감시의 인스턴스 이름. 주제 이름의 앞부분이 됩니다. |
-| `PYEONJEON_CLIENT_TOKEN_FILE` | 루프백 `ws://` 연결에 쓰는 토큰 파일 |
-| `PYEONJEON_CLIENT_CA_FILE` | 원격 `wss://` 서버 인증서를 검증할 CA 파일 |
-| `PYEONJEON_CLIENT_CERT_FILE` | 원격 `wss://` 연결에 쓰는 클라이언트 인증서 파일 |
-| `PYEONJEON_CLIENT_KEY_FILE` | 위 인증서의 개인 키 파일 |
+| `TONGMUN_CLIENT_URL` | 통문 서버 주소. 지정해야 연결합니다. |
+| `TONGMUN_CLIENT_INSTANCE` | 이 감시의 인스턴스 이름. 주제 이름의 앞부분이 됩니다. |
+| `TONGMUN_CLIENT_TOKEN_FILE` | 루프백 `ws://` 연결에 쓰는 토큰 파일 |
+| `TONGMUN_CLIENT_CA_FILE` | 원격 `wss://` 서버 인증서를 검증할 CA 파일 |
+| `TONGMUN_CLIENT_CERT_FILE` | 원격 `wss://` 연결에 쓰는 클라이언트 인증서 파일 |
+| `TONGMUN_CLIENT_KEY_FILE` | 위 인증서의 개인 키 파일 |
 
 같은 컴퓨터의 서버에는 루프백 IP의 `ws://` 주소와 토큰 파일을, 다른 컴퓨터의 서버에는 `wss://` 주소와 인증서를 사용합니다.
 
 ```powershell
-$env:PYEONJEON_CLIENT_URL = "ws://127.0.0.1:<포트>/ws"
-$env:PYEONJEON_CLIENT_INSTANCE = "<인스턴스 이름>"
-$env:PYEONJEON_CLIENT_TOKEN_FILE = "C:\<토큰 파일 경로>"
+$env:TONGMUN_CLIENT_URL = "ws://127.0.0.1:<포트>/ws"
+$env:TONGMUN_CLIENT_INSTANCE = "<인스턴스 이름>"
+$env:TONGMUN_CLIENT_TOKEN_FILE = "C:\<토큰 파일 경로>"
 mdman watch
 ```
 
@@ -444,7 +444,7 @@ mdman watch
 - **집계를 읽지 못하면** — 건수 없이 실패로 발행합니다. 이전 성공 결과가 최신으로 남지 않습니다.
 - **보내지 않는 내용** — 원본 경로, 파일명, 문서 본문, 제외·실패 사유와 오류 원문은 보내지 않습니다. 사유는 로컬에서 `mdman status`로 확인하세요.
 - 위 설정값은 화면이나 로그에 출력하지 않습니다. 토큰과 개인 키 파일의 접근 권한은 직접 관리하세요.
-- `mdman watch --install`로 등록한 로그인 작업은 현재 창에서만 설정한 `$env:PYEONJEON_CLIENT_*` 값을 저장하지 않습니다.
+- `mdman watch --install`로 등록한 로그인 작업은 현재 창에서만 설정한 `$env:TONGMUN_CLIENT_*` 값을 저장하지 않습니다.
 
 ## 지원 형식과 한계
 
@@ -503,7 +503,7 @@ cp "$d/index/"*.go yongol/cli/custom/pkg/index/
 
 색인 코드와 Python 파일 원본은 `yongol/cli/custom/pkg/index/`에 있습니다. 루트 Go 모듈에서 색인 테스트를 실행할 수 있습니다. `yongl gen`은 `artifacts/` 전체를 다시 만들고 Go 파일만 복사합니다. 매번 생성 직후에 임베드할 Python 파일과 테스트를 복사하고 루트 모듈에 기록한 변환기와 저장소 의존성 버전을 적용합니다.
 
-Go가 루트 `go.mod`에 지정된 편전 SDK(`github.com/tangine/pyeonjeon/go`)를 내려받습니다. 생성된 백엔드도 같은 SDK 버전을 사용하도록 저장소 루트에서 다음을 실행합니다.
+Go가 루트 `go.mod`에 지정된 통문 SDK(`github.com/tangine/tongmun/go`)를 내려받습니다. 생성된 백엔드도 같은 SDK 버전을 사용하도록 저장소 루트에서 다음을 실행합니다.
 
 ```sh
 go test ./...
@@ -511,7 +511,7 @@ yongl check yongol
 yongl gen yongol artifacts
 cp yongol/cli/custom/pkg/index/*.py artifacts/backend/pkg/index/
 cd artifacts/backend
-go mod edit $(awk '/go-fast-docs|tangine\/pyeonjeon\/go |golang.org\/x\/(sys|text) |modernc.org\// {print "-require=" $1 "@" $2}' ../../go.mod)
+go mod edit $(awk '/go-fast-docs|tangine\/tongmun\/go |golang.org\/x\/(sys|text) |modernc.org\// {print "-require=" $1 "@" $2}' ../../go.mod)
 go mod tidy
 go test ./...
 go vet ./...

@@ -6,42 +6,42 @@ import (
 	"maps"
 	"os"
 
-	pyeonjeon "github.com/tangine/pyeonjeon/go/pkg/pyeonjeon"
+	tongmun "github.com/tangine/tongmun/go/pkg/tongmun"
 )
 
 // The cause is never printed: it may contain addresses, paths or stored values.
-const pyeonjeonWarning = "WARN: Pyeonjeon report unavailable; local sync is unaffected"
+const tongmunWarning = "WARN: Tongmun report unavailable; local sync is unaffected"
 
-// pyeonjeonReporter is the part of the SDK that watch uses. Requests for the
+// tongmunReporter is the part of the SDK that watch uses. Requests for the
 // current state and reconnecting are handled by the SDK.
-type pyeonjeonReporter interface {
+type tongmunReporter interface {
 	Report(outcome string, counts map[string]int64)
 	Close()
 }
 
-// Tests replace startPyeonjeon so that they never open a connection.
-var startPyeonjeon = func(ctx context.Context, warn func(error)) pyeonjeonReporter {
-	return pyeonjeon.Start(ctx, "mdman", "watch", warn)
+// Tests replace startTongmun so that they never open a connection.
+var startTongmun = func(ctx context.Context, warn func(error)) tongmunReporter {
+	return tongmun.Start(ctx, "mdman", "watch", warn)
 }
 
-func warnPyeonjeon(error) { fmt.Fprintln(os.Stderr, pyeonjeonWarning) }
+func warnTongmun(error) { fmt.Fprintln(os.Stderr, tongmunWarning) }
 
-// pyeonjeonWatch remembers the last report of one watch run.
-type pyeonjeonWatch struct {
-	reporter pyeonjeonReporter // nil unless PYEONJEON_CLIENT_URL is set
-	outcome  string            // empty until the first report
-	sent     map[string]int64  // counts of the last report, converted included
+// tongmunWatch remembers the last report of one watch run.
+type tongmunWatch struct {
+	reporter tongmunReporter  // nil unless TONGMUN_CLIENT_URL is set
+	outcome  string           // empty until the first report
+	sent     map[string]int64 // counts of the last report, converted included
 }
 
-func startPyeonjeonWatch(ctx context.Context) *pyeonjeonWatch {
-	w := new(pyeonjeonWatch)
-	if os.Getenv("PYEONJEON_CLIENT_URL") != "" {
-		w.reporter = startPyeonjeon(ctx, warnPyeonjeon)
+func startTongmunWatch(ctx context.Context) *tongmunWatch {
+	w := new(tongmunWatch)
+	if os.Getenv("TONGMUN_CLIENT_URL") != "" {
+		w.reporter = startTongmun(ctx, warnTongmun)
 	}
 	return w
 }
 
-func (w *pyeonjeonWatch) close() {
+func (w *tongmunWatch) close() {
 	if w.reporter != nil {
 		w.reporter.Close()
 	}
@@ -52,7 +52,7 @@ func (w *pyeonjeonWatch) close() {
 //
 // Every report describes the cycle that just completed and nothing older:
 // converted is the number of that cycle alone and is never carried over.
-func (w *pyeonjeonWatch) report(ok bool, converted int) {
+func (w *tongmunWatch) report(ok bool, converted int) {
 	if w.reporter == nil {
 		return
 	}
@@ -61,12 +61,12 @@ func (w *pyeonjeonWatch) report(ok bool, converted int) {
 		outcome = "failure"
 	}
 	sent := make(map[string]int64)
-	counts, err := readPyeonjeonCounts()
+	counts, err := readTongmunCounts()
 	if err != nil {
 		// A failure without any count replaces the earlier result, which would
 		// otherwise keep looking current. A readable index always has converted,
 		// so this cannot be taken for an empty index.
-		warnPyeonjeon(err)
+		warnTongmun(err)
 		outcome = "failure"
 	} else {
 		for state, n := range counts {
