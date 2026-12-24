@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/tangine/tangast/go/pkg/ignore"
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
@@ -101,7 +103,7 @@ func deferRetries(tx *sql.Tx, old, now []*record, ready bool) (int, error) {
 	return len(first), nil
 }
 
-func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline, roots []string, rules []ignoreRule, checkpoint func() (*sql.Tx, error)) (int, error, error) {
+func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offline, roots []string, rules *ignore.Matcher, checkpoint func() (*sql.Tx, error)) (int, error, error) {
 	all, e := liveRecords(tx)
 	if e != nil {
 		return 0, nil, e

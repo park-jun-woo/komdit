@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/tangine/tangast/go/pkg/ignore"
 )
 
 type record struct {
@@ -32,37 +34,23 @@ func inspect(path string) (*record, error) {
 	}
 	return &record{path: path, key: identity(f), digest: fmt.Sprintf("%x", h.Sum(nil)), modified: s.ModTime().UTC().Format("2006-01-02T15:04:05.999999999Z")}, nil
 }
-func workspaceRules() ([]ignoreRule, error) {
-	lines, err := readIgnorePatterns(".kmdignore")
-	if err != nil {
-		return nil, err
-	}
-	return compileIgnorePatterns(lines), nil
+func workspaceRules() (*ignore.Matcher, error) {
+	return ignore.ReadFile(".kmdignore", ignore.FoldCase, ignore.TrimBOM)
 }
 
-// Replay directory pruning when checking a stored path outside WalkDir.
-func excludedPath(roots []string, path string, rules []ignoreRule) bool {
-	if len(rules) == 0 {
-		return false
-	}
+// Judge a stored path as scan would, without walking its root.
+func excludedPath(roots []string, path string, rules *ignore.Matcher) bool {
 	for _, root := range roots {
 		if !containsPath(root, path) {
 			continue
 		}
-		if isIgnored(root, path, false, rules) {
-			return true
-		}
-		for dir := filepath.Dir(path); dir != root && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-			if isIgnored(root, dir, true, rules) {
-				return true
-			}
-		}
-		return false
+		rel, err := filepath.Rel(root, path)
+		return err == nil && rel != "." && rules.MatchWithParents(filepath.ToSlash(rel), false)
 	}
 	return false
 }
 
-func scan(root string, rules []ignoreRule) ([]*record, error) {
+func scan(root string, rules *ignore.Matcher) ([]*record, error) {
 	var list []*record
 	info, e := os.Lstat(root)
 	if e != nil {
@@ -71,17 +59,17 @@ func scan(root string, rules []ignoreRule) ([]*record, error) {
 	if !info.IsDir() {
 		return nil, fmt.Errorf("source is not a directory")
 	}
-	e = filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
+	e = rules.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
 		if e != nil {
 			return e
 		}
 		if d.IsDir() {
-			if isIgnored(root, p, true, rules) || (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), legacyHome) || strings.EqualFold(d.Name(), ".git") {
+			if (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), legacyHome) || strings.EqualFold(d.Name(), ".git") {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || isIgnored(root, p, false, rules) || !supported(p) {
+		if !d.Type().IsRegular() || !supported(p) {
 			return nil
 		}
 		r, e := inspect(p)

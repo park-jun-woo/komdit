@@ -3099,7 +3099,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-.kmdignore matching adapted from tangine/tangast (a162c69), go/source.
+.kmdignore matching uses github.com/tangine/tangast/go/pkg/ignore (34cff0ffb676).
 MIT License
 
 Copyright (c) 2026 Park Jun Woo
