@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -63,20 +65,22 @@ func containsForeign(parent, child string) bool {
 
 // openReadOnly never changes the index, not even to roll back a journal: on a
 // drive shared by two systems that journal may belong to a running sync whose
-// lock is not visible here. In that case the file is read as it is.
+// lock is not visible here. In that case the file is read as it is, which the
+// second result tells.
 //
 // While a query runs, a commit has to wait. Read everything before printing or
 // doing other slow work.
-func openReadOnly(dir string) (*sql.DB, error) {
+func openReadOnly(dir string) (*sql.DB, bool, error) {
+	const asItIs = "mode=ro&immutable=1"
 	var failure error
-	for _, mode := range []string{"mode=ro&" + waitForLock, "mode=ro&immutable=1"} {
+	for _, mode := range []string{"mode=ro&" + waitForLock, asItIs} {
 		db, err := sql.Open("sqlite", "file:"+dir+"/index.db?"+mode)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		var n int
 		if err = db.QueryRow("SELECT count(*) FROM sqlite_master").Scan(&n); err == nil {
-			return db, nil
+			return db, mode == asItIs, nil
 		}
 		db.Close()
 		failure = errors.Join(failure, err)
@@ -84,7 +88,42 @@ func openReadOnly(dir string) (*sql.DB, error) {
 			break
 		}
 	}
-	return nil, failure
+	return nil, false, failure
+}
+
+// withRestoredCopy calls read with a private copy of an index that cannot be
+// read before its journal is rolled back. The copy is rolled back instead.
+func withRestoredCopy(dir string, read func(*sql.DB) error) error {
+	temporary, err := os.MkdirTemp("", "mdman-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(temporary)
+	for _, name := range []string{"index.db-journal", "index.db"} {
+		if err = copyFile(filepath.Join(dir, name), filepath.Join(temporary, name)); err != nil {
+			return err
+		}
+	}
+	db, err := sql.Open("sqlite", filepath.Join(temporary, "index.db"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return read(db)
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Close())
 }
 
 // workspaceOrigin is what an index tells about where it is used.
@@ -103,19 +142,34 @@ func (o workspaceOrigin) name() string {
 	return windowsSystem
 }
 
+// readOrigin fails when the index does not tell. An index that cannot be read
+// may belong to a sync running on the other system, so opening it for writing
+// to find out more could destroy it.
 func readOrigin(dir string) (workspaceOrigin, error) {
 	var origin workspaceOrigin
-	db, err := openReadOnly(dir)
-	if err != nil {
-		if indexBusy(err) {
-			return origin, err
-		}
-		// Not evidence of another system. The command itself reports the damage.
+	read := func(db *sql.DB) (err error) {
+		origin, err = originOf(db)
+		return err
+	}
+	db, _, err := openReadOnly(dir)
+	if err == nil {
+		err = read(db)
+		db.Close()
+	}
+	if err == nil || indexBusy(err) {
+		return origin, err
+	}
+	if withRestoredCopy(dir, read) == nil {
 		return origin, nil
 	}
-	defer db.Close()
+	return origin, fmt.Errorf("the index could not be read; nothing was changed: %w", err)
+}
+
+func originOf(db *sql.DB) (workspaceOrigin, error) {
+	var origin workspaceOrigin
 	var n int
-	if err = db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='workspace'").Scan(&n); err != nil {
+	err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='workspace'").Scan(&n)
+	if err != nil {
 		return origin, err
 	}
 	if n > 0 {
@@ -265,7 +319,10 @@ func openIndex(dir, op string) (*sql.DB, *os.File, error) {
 		fmt.Fprintf(os.Stderr, "WARN: this workspace belongs to %s; showing its last recorded state. Other commands work only there.\n", origin.name())
 	}
 	if !changes(op) {
-		db, err := openReadOnly(dir)
+		db, unfinished, err := openReadOnly(dir)
+		if err == nil && unfinished && !origin.foreign {
+			fmt.Fprintln(os.Stderr, "WARN: the last command that changed this index was interrupted; showing the index as it is. Run mdman sync to restore it.")
+		}
 		return db, nil, err
 	}
 	lock, err := lockWriter(dir)
