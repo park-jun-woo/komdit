@@ -1,7 +1,7 @@
 opencliVersion: 1.0.0-alpha.16
 info:
   title: mdman
-  version: "0.2.0"
+  version: "0.2.1"
   binary: mdman
   summary: 문서 폴더를 검색용 Markdown으로 동기화합니다.
   description: |-

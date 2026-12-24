@@ -1,8 +1,8 @@
 # MDMan (엠디맨)
 
-![버전](https://img.shields.io/badge/version-v0.2.0-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![버전](https://img.shields.io/badge/version-v0.2.1-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**[Windows x64 다운로드 · MDMan v0.2.0 (ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.0/mdman-v0.2.0-windows-amd64.zip)**
+**[Windows x64 다운로드 · MDMan v0.2.1 (ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.1/mdman-v0.2.1-windows-amd64.zip)**
 
 **원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
@@ -54,7 +54,7 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### Komdit에서 MDMan으로 바꾸기
 
-[MDMan v0.2.0 (Windows x64 ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.0/mdman-v0.2.0-windows-amd64.zip)을 새로 내려받아 압축을 풀고 `mdman.exe`를 사용하세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
+[MDMan v0.2.1 (Windows x64 ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.1/mdman-v0.2.1-windows-amd64.zip)을 새로 내려받아 압축을 풀고 `mdman.exe`를 사용하세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
 
 ## 문서 1,000개를 검색해 보니
 
@@ -77,7 +77,7 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### 1. Windows 실행 파일 받기
 
-[Windows x64 ZIP](https://github.com/park-jun-woo/mdman/releases/download/v0.2.0/mdman-v0.2.0-windows-amd64.zip)을 내려받아 압축을 풀고 그 폴더에서 PowerShell을 여세요. Go 설치나 소스 빌드 없이 시작할 수 있습니다.
+[Windows x64 ZIP](https://github.com/park-jun-woo/mdman/releases/download/v0.2.1/mdman-v0.2.1-windows-amd64.zip)을 내려받아 압축을 풀고 그 폴더에서 PowerShell을 여세요. Go 설치나 소스 빌드 없이 시작할 수 있습니다.
 
 ```powershell
 .\mdman.exe help
