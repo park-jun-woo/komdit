@@ -109,6 +109,9 @@ func initialize(inputs ...string) error {
 
 func execute(op string, roots ...string) error { return batchMode{}.execute(op, roots...) }
 func (mode batchMode) execute(op string, roots ...string) error {
+	return explainBusy(mode.perform(op, roots...))
+}
+func (mode batchMode) perform(op string, roots ...string) error {
 	dir := home
 	if op == "init" {
 		if _, e := os.Lstat("docs"); !os.IsNotExist(e) {

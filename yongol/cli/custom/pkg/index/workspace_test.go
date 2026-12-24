@@ -228,3 +228,16 @@ func TestContainsForeignPath(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexBusy(t *testing.T) {
+	f := newDeletedFixture(t, map[string]string{"a.txt": "alpha"})
+	db, err := sql.Open("sqlite", "file:"+home+"/index.db?_txlock=immediate")
+	f.must(err)
+	defer db.Close()
+	tx, err := db.Begin()
+	f.must(err)
+	defer tx.Rollback()
+	if err = run("sync"); !errors.Is(err, errIndexBusy) || strings.Contains(err.Error(), "SQLITE") {
+		t.Fatal(err)
+	}
+}

@@ -191,7 +191,7 @@ func refuseForeign(dir string) error {
 	if err == nil && origin.foreign {
 		err = foreignError(origin)
 	}
-	return err
+	return explainBusy(err)
 }
 
 // claimWorkspace records the owner in an index that has none yet.
@@ -218,6 +218,15 @@ func recordOwner(tx *sql.Tx) error {
 func indexBusy(err error) bool {
 	var failure *sqlite.Error
 	return errors.As(err, &failure) && failure.Code()&0xff == sqlite3.SQLITE_BUSY
+}
+
+var errIndexBusy = errors.New("another mdman command is using this index. Wait for it to finish, then run the command again")
+
+func explainBusy(err error) error {
+	if indexBusy(err) {
+		return errIndexBusy
+	}
+	return err
 }
 
 // readsOnly lists the commands that only show what the index holds. Prune is
