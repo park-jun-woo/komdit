@@ -67,3 +67,69 @@ func TestWorkspaceRulesUnreadable(t *testing.T) {
 		t.Fatal("unreadable .kmdignore accepted")
 	}
 }
+
+// Whether Docs is the generated docs depends on the file system, not on the
+// name or the operating system.
+func TestScanSkipsFoldersNotNames(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var want []string
+	for _, c := range []struct{ reserved, user string }{
+		{"docs", "Docs"}, {home, ".MDMAN"}, {legacyHome, ".KOMDIT"}, {".git", ".GIT"}, {"sub/.git", "sub/.Git"},
+	} {
+		for _, dir := range []string{c.reserved, c.user} {
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(c.reserved, "generated.txt"), []byte("generated"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(c.user, "generated.txt")); err == nil {
+			continue // One folder with two spellings.
+		}
+		if err := os.WriteFile(filepath.Join(c.user, "user.txt"), []byte(c.user), 0600); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, c.user+"/user.txt")
+	}
+	// Below the working folder docs is an ordinary name.
+	if err := os.MkdirAll("sub/docs", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("sub/docs/user.txt", []byte("sub"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want = append(want, "sub/docs/user.txt")
+	list, err := scan(".", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range list {
+		got = append(got, filepath.ToSlash(r.path))
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("scanned %q, want %q", got, want)
+	}
+}
+
+// A folder renamed only in letter case is still the generated one on Windows.
+func TestScanSkipsRenamedDocs(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("Docs", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("Docs/a.txt", []byte("a"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want := 1
+	if _, err := os.Stat("docs"); err == nil {
+		want = 0
+	}
+	list, err := scan(".", nil)
+	if err != nil || len(list) != want {
+		t.Fatal(list, err)
+	}
+}

@@ -514,6 +514,19 @@ func CheckingScanPage(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "SkipFolder"
+func CheckingSkipFolder(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(skipFolderGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "SkipFolder", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 // Tangdown case "SkipPermanent"
 func CheckingSkipPermanent(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(skipPermanentGraph, ctx)
@@ -669,6 +682,17 @@ func CheckingWrongFormat(ctx tangine.Context, backing tangine.Backing) (float64,
 	}
 	return v, results
 }
+
+func newSkipFolderGraph() *tangine.Graph {
+	g := tangine.NewGraph("SkipFolder")
+	yeyakdoenPoldeoIreum := g.Rule(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"named"}}})
+	siljeroDareunPoldeo := g.Except(비교.IsNotTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"same"}}})
+	siljeroDareunPoldeo.Attacks(yeyakdoenPoldeoIreum)
+
+	return g
+}
+
+var skipFolderGraph = newSkipFolderGraph()
 
 func newTrustIdentityGraph() *tangine.Graph {
 	g := tangine.NewGraph("TrustIdentity")

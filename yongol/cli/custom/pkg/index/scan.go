@@ -50,6 +50,23 @@ func excludedPath(roots []string, path string, rules *ignore.Matcher) bool {
 	return false
 }
 
+// skipFolder reports whether path is the folder called name next to it. Where
+// letter case counts, Docs is another folder than docs and may hold sources.
+func skipFolder(path, name string) bool {
+	base := filepath.Base(path)
+	named := strings.EqualFold(base, name)
+	return verdict(skipFolderGraph, "named", named, "same", named && (base == name || sameFolder(path, filepath.Join(filepath.Dir(path), name))))
+}
+
+func sameFolder(a, b string) bool {
+	first, err := os.Lstat(a)
+	if err != nil {
+		return false
+	}
+	second, err := os.Lstat(b)
+	return err == nil && os.SameFile(first, second)
+}
+
 func scan(root string, rules *ignore.Matcher) ([]*record, error) {
 	var list []*record
 	info, e := os.Lstat(root)
@@ -64,8 +81,14 @@ func scan(root string, rules *ignore.Matcher) ([]*record, error) {
 			return e
 		}
 		if d.IsDir() {
-			if (root == "." && strings.EqualFold(p, "docs")) || strings.EqualFold(d.Name(), home) || strings.EqualFold(d.Name(), legacyHome) || strings.EqualFold(d.Name(), ".git") {
-				return filepath.SkipDir
+			names := []string{home, legacyHome, ".git"}
+			if root == "." && filepath.Dir(p) == "." {
+				names = append(names, "docs")
+			}
+			for _, name := range names {
+				if skipFolder(p, name) {
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}
