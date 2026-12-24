@@ -557,7 +557,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== github.com/tangine/tangstd/go a0e08a177c4f462e3c688ebecac9de9a45d12665 / LICENSE ===
+=== github.com/tangine/tangstd/go 7fa8a465c2f2e9b7d6b0689cc92033af2ada90b6 / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -580,7 +580,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/tangine/tangstd/go a0e08a177c4f462e3c688ebecac9de9a45d12665 / NOTICE ===
+=== github.com/tangine/tangstd/go 7fa8a465c2f2e9b7d6b0689cc92033af2ada90b6 / NOTICE ===
 tangstd
 Copyright (c) 2026 park-jun-woo
 
@@ -677,7 +677,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-=== github.com/tangine/tangweb/go b8222d1088e7daae2bd7ee5ad675c151b8ed015a / LICENSE ===
+=== github.com/tangine/tangweb/go 93d5e02c4d44d1e13e7b0133bb3ad8531ea9f84e / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -700,7 +700,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/tangine/tangweb/go b8222d1088e7daae2bd7ee5ad675c151b8ed015a / NOTICE ===
+=== github.com/tangine/tangweb/go 93d5e02c4d44d1e13e7b0133bb3ad8531ea9f84e / NOTICE ===
 tangweb
 Copyright (c) 2026 park-jun-woo
 
@@ -793,7 +793,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-=== github.com/tangine/tangine/go 935012e55dbb687f167de30527d90f248053c4cf / LICENSE ===
+=== github.com/tangine/tangine/go dca2c8935c539b64951d27b2e12b61dec913b66d / LICENSE ===
 MIT License
 
 Copyright (c) 2026 park-jun-woo
@@ -816,7 +816,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== github.com/tangine/tangine/go 935012e55dbb687f167de30527d90f248053c4cf / NOTICE ===
+=== github.com/tangine/tangine/go dca2c8935c539b64951d27b2e12b61dec913b66d / NOTICE ===
 tangine (Go)
 Copyright (c) 2026 park-jun-woo
 
@@ -3099,7 +3099,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-.kmdignore matching uses github.com/tangine/tangast/go/pkg/ignore (34cff0ffb676).
+.kmdignore matching uses github.com/tangine/tangast/go/pkg/ignore (95ba1413226c).
 MIT License
 
 Copyright (c) 2026 Park Jun Woo
