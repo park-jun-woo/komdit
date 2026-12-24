@@ -14,6 +14,7 @@ type batchMode struct {
 	requested int
 	strict    bool
 	converted *int
+	notes     *runNotes // nil unless the run writes the issue report
 }
 
 func (m batchMode) size() int {

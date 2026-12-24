@@ -38,7 +38,9 @@ func (mode batchMode) syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func(
 		}
 		if err != nil {
 			offline = append(offline, root)
-			partial = errors.Join(partial, fmt.Errorf("source %q skipped: %w", root, err))
+			skipped := fmt.Errorf("source %q skipped: %w", root, err)
+			mode.notes.add(skipped)
+			partial = errors.Join(partial, skipped)
 			continue
 		}
 		now = append(now, batch...)
@@ -155,6 +157,7 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 		fmt.Printf("deferred=%d\n", len(now)-retryAt)
 	}
 	deleted, unclear, err := settleAbsent(tx, old, now, used, roots)
+	mode.notes.add(unclear)
 	if err != nil {
 		return 0, unclear, err
 	}

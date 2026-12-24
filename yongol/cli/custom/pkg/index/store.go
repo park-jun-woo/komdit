@@ -204,10 +204,11 @@ func (mode batchMode) perform(op string, roots ...string) error {
 	if op == "prune-apply" {
 		return applyPrune(db)
 	}
+	mode.notes = new(runNotes)
 	if op == "retry" {
-		return runSelected(db, mode.convert, mode.retryOnly)
+		return runReported(db, mode.convert, mode.retryOnly, mode.notes, selected)
 	}
-	return runSelected(db, mode.convert, mode.syncAvailable)
+	return runReported(db, mode.convert, mode.syncAvailable, mode.notes, finished)
 }
 
 // describeIndex returns the text of mdman status. The query must not stay open
@@ -230,7 +231,7 @@ func describeIndex(db *sql.DB) (string, error) {
 	if err = rows.Err(); err != nil {
 		return text.String(), err
 	}
-	issues, err := db.Query("SELECT path,reason FROM files WHERE state IN ('failed','partial','skipped') OR (state IN ('active','empty') AND reason!='')")
+	issues, err := db.Query("SELECT path,reason FROM files WHERE " + issueFilter)
 	if err != nil {
 		return text.String(), err
 	}
@@ -270,6 +271,14 @@ func runSync(db *sql.DB, fn convertFunc) error {
 	return runSelected(db, fn, batchMode{}.syncAvailable)
 }
 func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, func() (*sql.Tx, error)) (int, error, error)) error {
+	return runReported(db, fn, process, nil, finished)
+}
+
+// runReported keeps docs/README.md in line with the index while process runs.
+// After every commit the report gains what is new. At the end it is replaced
+// by what a run of the given scope knows, also when the sync fails. notes is
+// what process adds for the report.
+func runReported(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, func() (*sql.Tx, error)) (int, error, error), notes *runNotes, scope reportScope) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
@@ -283,6 +292,7 @@ func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, 
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
+		reportIssues(db, notes.all(), underway)
 		tx, err = db.Begin()
 		return tx, err
 	}
@@ -290,14 +300,26 @@ func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, 
 	failures, partial, err := process(tx, fn, checkpoint)
 	if errors.Is(err, errStopped) {
 		// Copies already written to docs must stay known to the index.
+		// The report stays as the last commit left it. A stopped sync has not
+		// come to every document, so it cannot take anything off the report.
 		return errors.Join(err, tx.Commit())
 	}
 	if err != nil {
+		// The index keeps what was committed before, so the report does too.
+		if tx != nil {
+			_ = tx.Rollback()
+			tx = nil
+		}
+		ended := append(append([]string{}, notes.all()...), noteLines(fmt.Errorf("sync ended early: %w", err))...)
+		reportIssues(db, ended, scope)
 		return err
 	}
-	if err = tx.Commit(); err != nil {
+	err = tx.Commit()
+	tx = nil
+	if err != nil {
 		return err
 	}
+	reportIssues(db, notes.all(), scope)
 	if failures > 0 {
 		return errors.Join(partial, errors.New("conversion failed; see mdman status"))
 	}

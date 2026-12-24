@@ -102,9 +102,7 @@ func TestSeparateSource(t *testing.T) {
 	must(run("sync"))
 	check := func(text string) {
 		t.Helper()
-		entries, err := os.ReadDir("docs")
-		must(err)
-		if len(entries) != 1 {
+		if entries := copyNames(t); len(entries) != 1 {
 			t.Fatalf("copies: %d", len(entries))
 		}
 		b, err := os.ReadFile("docs/000001.md")

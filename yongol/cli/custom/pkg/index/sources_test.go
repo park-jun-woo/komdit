@@ -68,9 +68,7 @@ func TestMultiSource(t *testing.T) {
 	check(second, "gamma")
 	write("ignored.txt", "not indexed")
 	must(run("sync"))
-	entries, e := os.ReadDir("docs")
-	must(e)
-	if len(entries) > 0 {
+	if len(copyNames(t)) > 0 {
 		t.Fatal("empty source list was ignored")
 	}
 	if execute("remove", b) == nil {
@@ -78,9 +76,7 @@ func TestMultiSource(t *testing.T) {
 	}
 	must(execute("add", b))
 	must(run("sync"))
-	entries, e = os.ReadDir("docs")
-	must(e)
-	if len(entries) != 1 {
+	if len(copyNames(t)) != 1 {
 		t.Fatal("re-add failed")
 	}
 }
