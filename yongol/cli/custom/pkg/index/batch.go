@@ -35,7 +35,7 @@ func probeGPU() (gpuStats, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "python", "-P", "-c", `
+	cmd := exec.CommandContext(ctx, pythonName(), "-P", "-c", `
 from pathlib import Path
 import os, torch
 root=Path(os.environ["MDMAN_OCR_MODEL"])

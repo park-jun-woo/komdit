@@ -25,7 +25,7 @@ type captioner struct {
 }
 
 func (c *captioner) start() error {
-	cmd := exec.Command("python", "-P", "-u", "-c", captionScript, c.root, strconv.Itoa(c.parallel))
+	cmd := exec.Command(pythonName(), "-P", "-u", "-c", captionScript, c.root, strconv.Itoa(c.parallel))
 	if err := c.worker.open(cmd); err != nil {
 		return err
 	}

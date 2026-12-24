@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -23,10 +24,24 @@ var paddleScript string
 
 const paddle = "paddleocr-vl-1.5"
 
+// pythonName prefers python, which an active virtual environment provides.
+// Many Linux systems have only python3 outside of one. On Windows that name
+// is often just a link to the store, so it is not tried there.
+func pythonName() string {
+	if runtime.GOOS != "windows" {
+		if _, err := exec.LookPath("python"); err != nil {
+			if _, err = exec.LookPath("python3"); err == nil {
+				return "python3"
+			}
+		}
+	}
+	return "python"
+}
+
 func detectorReady(parent context.Context) bool {
 	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "python", "-P", "-c", paddleScript, "detector")
+	cmd := exec.CommandContext(ctx, pythonName(), "-P", "-c", paddleScript, "detector")
 	cmd.Env = append(cmd.Environ(), ocrModelEnv())
 	if cmd.Run() != nil {
 		if parent.Err() != nil {
@@ -41,7 +56,7 @@ func detectorReady(parent context.Context) bool {
 func paddleReady(parent context.Context) bool {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
-	check := exec.CommandContext(ctx, "python", "-P", "-c", `
+	check := exec.CommandContext(ctx, pythonName(), "-P", "-c", `
 import sys
 try:
     import torch

@@ -44,7 +44,7 @@ func (w *ocrWorker) start() error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("python", "-P", "-u", "-c", paddleScript, strconv.Itoa(lines), strconv.Itoa(w.mode.size()))
+	cmd := exec.Command(pythonName(), "-P", "-u", "-c", paddleScript, strconv.Itoa(lines), strconv.Itoa(w.mode.size()))
 	return w.open(cmd)
 }
 
