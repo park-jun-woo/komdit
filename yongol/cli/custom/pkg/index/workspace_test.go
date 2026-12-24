@@ -251,7 +251,7 @@ func TestTracesOfBothSystems(t *testing.T) {
 			before := workspaceFiles(t)
 			err = run("sync")
 			wantForeign(t, "sync", err)
-			if !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "v0.2.1") != (c.root == "") {
+			if !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "README") != (c.root == "") {
 				t.Fatal(err)
 			}
 			f.must(run("status"))

@@ -260,7 +260,8 @@ func foreignError(origin workspaceOrigin) error {
 	advice := fmt.Sprintf("run mdman on %s, or run mdman init in a separate folder", origin.name())
 	if origin.traces.files {
 		// Older versions sync in a workspace of the other system without asking.
-		advice += fmt.Sprintf(". If it is your %s workspace and was only once synced on the other system, run mdman sync of v0.2.1 here once and then continue with this version", runtime.GOOS)
+		// The way back would do harm in a workspace that really belongs there.
+		advice += fmt.Sprintf(". If it was made on %s and an older mdman synced it on the other system by mistake, see the operating systems section of the README", runtime.GOOS)
 	}
 	return service.New(501, "foreign_workspace", fmt.Sprintf("this workspace %s, but this mdman runs on %s; nothing was changed. Paths and file IDs differ, so use a workspace from one operating system only: %s", origin.belongs(), runtime.GOOS, advice))
 }
