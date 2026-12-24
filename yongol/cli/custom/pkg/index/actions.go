@@ -50,13 +50,20 @@ func Sync(c tm.Context, b tm.Backing) error {
 	if specified {
 		fmt.Fprintf(os.Stderr, "OCR --parallel %d\n", mode.size())
 	}
+	ctx, stop := stoppable(c)
+	defer stop()
+	mode.ctx = ctx
 	if retry {
 		return mode.execute("retry")
 	}
 	return mode.execute("sync")
 }
 func Watch(c tm.Context, b tm.Backing) error {
-	action := func() error { return watch(c) }
+	action := func() error {
+		ctx, stop := stoppable(c)
+		defer stop()
+		return watch(ctx)
+	}
 	chosen := 0
 	for _, option := range []struct {
 		name string

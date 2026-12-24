@@ -32,7 +32,10 @@ func (mode batchMode) syncAvailable(tx *sql.Tx, fn convertFunc, checkpoint func(
 	var offline []string
 	var partial error
 	for _, root := range roots {
-		batch, err := scan(root, rules)
+		batch, err := scan(mode.context(), root, rules)
+		if errors.Is(err, errStopped) {
+			return 0, nil, err
+		}
 		if err != nil {
 			offline = append(offline, root)
 			partial = errors.Join(partial, fmt.Errorf("source %q skipped: %w", root, err))
@@ -140,7 +143,10 @@ func (mode batchMode) applyScan(tx *sql.Tx, fn convertFunc, now []*record, offli
 	if enabled && err != nil {
 		return 0, nil, err
 	}
-	ready := enabled && paddleReady()
+	ready := enabled && paddleReady(mode.context())
+	if err = mode.stopped(); err != nil {
+		return 0, nil, err
+	}
 	retryAt, err := deferRetries(tx, old, now, ready)
 	if err != nil {
 		return 0, nil, err
@@ -159,6 +165,9 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 	var e error
 	started := time.Now()
 	for _, r := range now {
+		if e = mode.stopped(); e != nil {
+			return 0, e
+		}
 		if !r.skip {
 			r.reason = sourceIssue(r.path)
 			r.skip = r.reason != "" && !strings.HasPrefix(r.reason, "WARN: ")
@@ -170,7 +179,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 		if err != nil {
 			return 0, err
 		}
-		c := captioner{root: root, parallel: parallel}
+		c := captioner{root: root, parallel: parallel, worker: ocrWorker{mode: batchMode{ctx: mode.ctx}}}
 		captions, tx, e = c.prepare(tx, now, checkpoint)
 		if e != nil {
 			return 0, e
@@ -193,9 +202,13 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 	}()
 	defer worker.stop()
 	for i, r := range now {
+		if e = mode.stopped(); e != nil {
+			return 0, e
+		}
 		fmt.Fprintf(os.Stderr, "file=%d/%d elapsed=%s %q\n", i+1, len(now), time.Since(started).Round(time.Millisecond), r.path)
 		worker.recovered = false
-		if r.id == 0 {
+		added := r.id == 0
+		if added {
 			res, e := tx.Exec("INSERT INTO files DEFAULT VALUES")
 			if e != nil {
 				return 0, e
@@ -224,7 +237,7 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			available := ready
 			if ready && converter(r.path) == paddle && !strings.EqualFold(filepath.Ext(r.path), ".pdf") {
 				if !checkedDetector {
-					imagesReady = lines == 0 || detectorReady()
+					imagesReady = lines == 0 || detectorReady(mode.context())
 					checkedDetector = true
 				}
 				if !imagesReady && r.state == "failed" && captions == nil {
@@ -260,6 +273,15 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 			}
 			preflight := r.reason
 			body, fresh, e = loadBody(tx, r, failedConversions.wrap(r, lines, convertOne), available, lines)
+			// A converter ended by the cancellation says nothing about its file.
+			if stop := mode.stopped(); stop != nil && (e != nil || r.reason != "") {
+				if added {
+					if _, e = tx.Exec("DELETE FROM files WHERE id=?", r.id); e != nil {
+						return 0, e
+					}
+				}
+				return 0, stop
+			}
 			if errors.Is(e, errParallelOOM) && checkpoint != nil {
 				reason := "WARN: OCR OutOfMemoryError (VRAM 부족): " + e.Error()
 				_, saveErr := tx.Exec("UPDATE files SET path=?,identity=?,digest=?,state='failed',reason=? WHERE id=?", r.path, r.key, r.digest, reason, r.id)

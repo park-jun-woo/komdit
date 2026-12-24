@@ -114,6 +114,9 @@ func (c *captioner) prepare(tx *sql.Tx, now []*record, checkpoint func() (*sql.T
 	}
 	if c.worker.cmd == nil {
 		if err = c.start(); err != nil {
+			if stop := c.worker.mode.stopped(); stop != nil {
+				return nil, tx, stop
+			}
 			if strings.Contains(err.Error(), "exceeds GPU estimate") && c.parallel > 1 {
 				return nil, tx, err
 			}
@@ -126,6 +129,9 @@ func (c *captioner) prepare(tx *sql.Tx, now []*record, checkpoint func() (*sql.T
 	}
 	saved := 0
 	for len(queue) > 0 {
+		if err = c.worker.mode.stopped(); err != nil {
+			return nil, tx, err
+		}
 		batch := queue[:min(c.parallel, len(queue))]
 		queue = queue[len(batch):]
 		paths := make([]string, len(batch))
@@ -140,6 +146,9 @@ func (c *captioner) prepare(tx *sql.Tx, now []*record, checkpoint func() (*sql.T
 				text, err = c.worker.next(r.path)
 			}
 			if err != nil {
+				if stop := c.worker.mode.stopped(); stop != nil {
+					return nil, tx, stop
+				}
 				if c.worker.cmd == nil || strings.Contains(err.Error(), "OutOfMemoryError") {
 					return nil, tx, fmt.Errorf("image description stopped, check worker and MDMAN_IMAGE_PARALLEL: %w", err)
 				}

@@ -1,6 +1,7 @@
 package index
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -21,7 +22,7 @@ func pruneTargets(q sourceReader) (targets []*record, roots []string, found map[
 	}
 	var now []*record
 	for _, root := range roots {
-		batch, err := scan(root, rules)
+		batch, err := scan(context.Background(), root, rules)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("source %q could not be checked: %w", root, err)
 		}

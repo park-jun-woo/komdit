@@ -24,6 +24,7 @@ type ocrWorker struct {
 	output    *json.Decoder
 	pending   []string
 	recovered bool
+	release   func() bool // detaches the running process from the cancellation
 }
 
 func minOCRLines() (int, error) {
@@ -64,12 +65,17 @@ func (w *ocrWorker) open(cmd *exec.Cmd) error {
 		return err
 	}
 	w.cmd, w.input, w.output = cmd, in, json.NewDecoder(out)
+	// Reading a reply has no time limit, so end the process to end the read.
+	w.release = context.AfterFunc(w.mode.context(), func() { killOCR(cmd) })
 	return nil
 }
 
 func (w *ocrWorker) stop() {
 	if w.cmd == nil {
 		return
+	}
+	if w.release != nil {
+		w.release()
 	}
 	_ = w.input.Close()
 	done := make(chan struct{})

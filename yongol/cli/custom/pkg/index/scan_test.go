@@ -36,7 +36,7 @@ func TestScanExcludes(t *testing.T) {
 		must(os.WriteFile(".kmdignore", []byte(c.text), 0600))
 		rules, err := workspaceRules()
 		must(err)
-		list, err := scan(root, rules)
+		list, err := scan(t.Context(), root, rules)
 		must(err)
 		var got []string
 		for _, r := range list {
@@ -100,7 +100,7 @@ func TestScanSkipsFoldersNotNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = append(want, "sub/docs/user.txt")
-	list, err := scan(".", nil)
+	list, err := scan(t.Context(), ".", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestScanSkipsRenamedDocs(t *testing.T) {
 	if _, err := os.Stat("docs"); err == nil {
 		want = 0
 	}
-	list, err := scan(".", nil)
+	list, err := scan(t.Context(), ".", nil)
 	if err != nil || len(list) != want {
 		t.Fatal(list, err)
 	}

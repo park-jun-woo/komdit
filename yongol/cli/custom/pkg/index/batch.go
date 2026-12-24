@@ -10,6 +10,7 @@ import (
 )
 
 type batchMode struct {
+	ctx       context.Context // nil means it cannot be canceled
 	requested int
 	strict    bool
 	converted *int

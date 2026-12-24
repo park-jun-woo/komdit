@@ -89,11 +89,12 @@ func pyeonjeonFile(t *testing.T, dir, name, body string) {
 	}
 }
 
-// watchOnce runs a single cycle: the canceled context ends watch after it.
+// watchOnce runs a single cycle.
 func watchOnce() error {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	return watch(ctx)
+	wait := waitWatch
+	defer func() { waitWatch = wait }()
+	waitWatch = func(context.Context) bool { return false }
+	return watch(context.Background())
 }
 
 func pyeonjeonStderr(t *testing.T, fn func()) string {

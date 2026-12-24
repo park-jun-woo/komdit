@@ -7,7 +7,6 @@ import (
 	"fmt"
 	_ "modernc.org/sqlite"
 	"os"
-	"time"
 )
 
 // New indexes use home. An index created before the rename stays in legacyHome.
@@ -74,16 +73,17 @@ func watch(c any) error {
 	defer reports.close()
 	for {
 		var converted int
-		mode := batchMode{converted: &converted}
+		mode := batchMode{ctx: ctx, converted: &converted}
 		err := mode.execute("sync")
+		if errors.Is(err, errStopped) {
+			return nil
+		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		reports.report(err == nil, converted)
-		select {
-		case <-ctx.Done():
+		if !waitWatch(ctx) {
 			return nil
-		case <-time.After(30 * time.Second):
 		}
 	}
 }
@@ -212,9 +212,9 @@ func (mode batchMode) perform(op string, roots ...string) error {
 		return applyPrune(db)
 	}
 	if op == "retry" {
-		return runSelected(db, convert, mode.retryOnly)
+		return runSelected(db, mode.convert, mode.retryOnly)
 	}
-	return runSelected(db, convert, mode.syncAvailable)
+	return runSelected(db, mode.convert, mode.syncAvailable)
 }
 
 func runSync(db *sql.DB, fn convertFunc) error {
@@ -238,6 +238,10 @@ func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, 
 		return tx, err
 	}
 	failures, partial, err := process(tx, fn, checkpoint)
+	if errors.Is(err, errStopped) {
+		// Copies already written to docs must stay known to the index.
+		return errors.Join(err, tx.Commit())
+	}
 	if err != nil {
 		return err
 	}

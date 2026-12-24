@@ -205,7 +205,7 @@ func TestScanSkipsIndexFolders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list, err := scan(root, nil)
+	list, err := scan(t.Context(), root, nil)
 	if err != nil || len(list) != 1 || list[0].path != filepath.Join(root, "normal", "a.txt") {
 		t.Fatal(list, err)
 	}

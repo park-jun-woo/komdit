@@ -1,6 +1,7 @@
 package index
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -67,7 +68,7 @@ func sameFolder(a, b string) bool {
 	return err == nil && os.SameFile(first, second)
 }
 
-func scan(root string, rules *ignore.Matcher) ([]*record, error) {
+func scan(ctx context.Context, root string, rules *ignore.Matcher) ([]*record, error) {
 	var list []*record
 	info, e := os.Lstat(root)
 	if e != nil {
@@ -79,6 +80,9 @@ func scan(root string, rules *ignore.Matcher) ([]*record, error) {
 	e = rules.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
 		if e != nil {
 			return e
+		}
+		if ctx.Err() != nil {
+			return errStopped
 		}
 		if d.IsDir() {
 			names := []string{home, legacyHome, ".git"}

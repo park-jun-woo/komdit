@@ -23,20 +23,23 @@ var paddleScript string
 
 const paddle = "paddleocr-vl-1.5"
 
-func detectorReady() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+func detectorReady(parent context.Context) bool {
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "python", "-P", "-c", paddleScript, "detector")
 	cmd.Env = append(cmd.Environ(), ocrModelEnv())
 	if cmd.Run() != nil {
+		if parent.Err() != nil {
+			return false
+		}
 		fmt.Fprintln(os.Stderr, "WARN: standalone image OCR disabled. Check PP-OCRv5_mobile_det.onnx, onnxruntime and opencv-python-headless. PDF OCR is unaffected.")
 		return false
 	}
 	return true
 }
 
-func paddleReady() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+func paddleReady(parent context.Context) bool {
+	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
 	check := exec.CommandContext(ctx, "python", "-P", "-c", `
 import sys
@@ -57,6 +60,9 @@ except ImportError:
 `)
 	reason := ""
 	if err := check.Run(); err != nil {
+		if parent.Err() != nil {
+			return false
+		}
 		reason = "Python 3.11+ or OCR runtime unavailable"
 		if e, ok := err.(*exec.ExitError); ok {
 			switch e.ExitCode() {
@@ -109,7 +115,8 @@ func converter(path string) string {
 
 func supported(path string) bool { return converter(path) != "" }
 
-func convert(path, name string) (string, error) {
+func convert(path, name string) (string, error) { return batchMode{}.convert(path, name) }
+func (mode batchMode) convert(path, name string) (string, error) {
 	if name == "" {
 		return "", fmt.Errorf("unsupported document: %s", path)
 	}
@@ -118,11 +125,11 @@ func convert(path, name string) (string, error) {
 		return "", err
 	}
 	if name == paddle {
-		var worker ocrWorker
+		worker := ocrWorker{mode: batchMode{ctx: mode.ctx}}
 		defer worker.stop()
 		return worker.request([]string{path})
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(mode.context(), 3*time.Minute)
 	defer cancel()
 	if name == "go-fast" {
 		return readFast(ctx, abs)
@@ -131,7 +138,7 @@ func convert(path, name string) (string, error) {
 	if name == "unhwp" {
 		args = []string{"md", abs}
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := endWith(exec.CommandContext(ctx, name, args...))
 	// Windows pipes otherwise use the locale encoding for Python stdout.
 	cmd.Env = append(cmd.Environ(), "PYTHONIOENCODING=utf-8", "UNHWP_NO_UPDATE_CHECK=1")
 	out, err := cmd.Output()

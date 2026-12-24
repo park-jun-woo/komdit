@@ -46,10 +46,13 @@ func (mode batchMode) retryOnly(tx *sql.Tx, fn convertFunc, checkpoint func() (*
 	if enabled && err != nil {
 		return 0, nil, err
 	}
-	ready := enabled && paddleReady()
+	ready := enabled && paddleReady(mode.context())
 	var now []*record
 	var partial error
 	for _, old := range targets {
+		if err = mode.stopped(); err != nil {
+			return 0, nil, err
+		}
 		r, e := retrySource(old, roots, ready)
 		if e != nil {
 			partial = errors.Join(partial, fmt.Errorf("WARN: skipped id=%d: %w", old.id, e))
