@@ -3,13 +3,11 @@ module mdman
 go 1.27.5
 
 require (
-	github.com/coder/websocket v1.8.15
 	github.com/go-fast-docs/go-fast v0.10.0
 	github.com/go-fast-docs/go-fast-core v0.10.0
 	github.com/tangine/tangast/go v1.0.2
 	github.com/tangine/tangine/go v1.0.2
 	github.com/tangine/tangstd/go v1.0.2
-	github.com/tangine/tongmun/go v0.1.1
 	golang.org/x/sys v0.49.0
 	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.62.0

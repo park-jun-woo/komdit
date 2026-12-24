@@ -14,7 +14,6 @@ import (
 )
 
 func TestWatchRunsOncePerIndex(t *testing.T) {
-	t.Setenv("TONGMUN_CLIENT_URL", "")
 	t.Chdir(t.TempDir())
 	t.Setenv("MDMAN_OCR_MODEL", "")
 	t.Setenv("MDMAN_IMAGE_MODEL", "")
@@ -63,7 +62,6 @@ func TestInstallWatchNeedsIndex(t *testing.T) {
 }
 
 func TestWatchTaskOptIn(t *testing.T) {
-	t.Setenv("TONGMUN_CLIENT_URL", "")
 	t.Chdir(t.TempDir())
 	origUser, origScript := logonUser, runTaskScript
 	defer func() { logonUser, runTaskScript = origUser, origScript }()

@@ -298,7 +298,6 @@ func TestWatchWritesReport(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("MDMAN_OCR_MODEL", "")
 	t.Setenv("MDMAN_IMAGE_MODEL", "")
-	t.Setenv("TONGMUN_CLIENT_URL", "")
 	if err := run("init"); err != nil {
 		t.Fatal(err)
 	}

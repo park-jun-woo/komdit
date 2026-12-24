@@ -423,19 +423,6 @@ func CheckingRejectPlaceholder(ctx tangine.Context, backing tangine.Backing) (fl
 	return v, results
 }
 
-// Tangdown case "ReportSync"
-func CheckingReportSync(ctx tangine.Context, backing tangine.Backing) (float64, any) {
-	v, results, err := tangdownCaseVerdict(reportSyncGraph, ctx)
-	if err != nil {
-		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
-		if collect != nil && collect(ctx, "ReportSync", err) {
-			return -1, err
-		}
-		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
-	}
-	return v, results
-}
-
 // Tangdown case "Requeue"
 func CheckingRequeue(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(requeueGraph, ctx)
@@ -735,19 +722,6 @@ func newRefuseWorkspaceGraph() *tangine.Graph {
 }
 
 var refuseWorkspaceGraph = newRefuseWorkspaceGraph()
-
-func newReportSyncGraph() *tangine.Graph {
-	g := tangine.NewGraph("ReportSync")
-	junggaeYeongyeolSeontaek := g.Rule(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"connected"}}})
-	gateunSaekinSangtae := g.Except(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"unchanged"}}})
-	saeMunseoByeonhwan := g.Except(비교.IsGreaterThan).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"converted"}}}).With(tangine.InSpec{Name: "target", Value: int64(0)})
-	gateunSaekinSangtae.Attacks(junggaeYeongyeolSeontaek)
-	saeMunseoByeonhwan.Attacks(gateunSaekinSangtae)
-
-	return g
-}
-
-var reportSyncGraph = newReportSyncGraph()
 
 func newBatchConflictGraph() *tangine.Graph {
 	g := tangine.NewGraph("BatchConflict")

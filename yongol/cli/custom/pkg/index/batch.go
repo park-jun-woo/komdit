@@ -13,7 +13,6 @@ type batchMode struct {
 	ctx       context.Context // nil means it cannot be canceled
 	requested int
 	strict    bool
-	converted *int
 	notes     *runNotes // nil unless the run writes the issue report
 }
 

@@ -84,11 +84,8 @@ func watch(c any) error {
 		return e
 	}
 	defer lock.Close()
-	reports := startTongmunWatch(ctx)
-	defer reports.close()
 	for {
-		var converted int
-		mode := batchMode{ctx: ctx, converted: &converted}
+		mode := batchMode{ctx: ctx}
 		err := mode.execute("sync")
 		if errors.Is(err, errStopped) {
 			return nil
@@ -96,7 +93,6 @@ func watch(c any) error {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
-		reports.report(err == nil, converted)
 		if !waitWatch(ctx) {
 			return nil
 		}

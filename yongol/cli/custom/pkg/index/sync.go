@@ -189,11 +189,6 @@ func (mode batchMode) processFiles(tx *sql.Tx, fn convertFunc, now []*record, ch
 		}
 	}
 	failed, converted, partial, skipped := 0, 0, 0, 0
-	if mode.converted != nil {
-		defer func() {
-			*mode.converted = converted
-		}()
-	}
 	checkedDetector, imagesReady := false, false
 	worker := ocrWorker{mode: mode}
 	failedConversions := make(syncFailures)
