@@ -579,6 +579,19 @@ func CheckingTruncated(ctx tangine.Context, backing tangine.Backing) (float64, a
 	return v, results
 }
 
+// Tangdown case "TrustIdentity"
+func CheckingTrustIdentity(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(trustIdentityGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "TrustIdentity", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
 // Tangdown case "UnavailableRetry"
 func CheckingUnavailableRetry(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(unavailableRetryGraph, ctx)
@@ -656,6 +669,16 @@ func CheckingWrongFormat(ctx tangine.Context, backing tangine.Backing) (float64,
 	}
 	return v, results
 }
+
+func newTrustIdentityGraph() *tangine.Graph {
+	g := tangine.NewGraph("TrustIdentity")
+	saengseongSigakItneunSikbyeolja := g.Rule(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"dated"}}})
+
+	_ = saengseongSigakItneunSikbyeolja
+	return g
+}
+
+var trustIdentityGraph = newTrustIdentityGraph()
 
 func newForeignWorkspaceGraph() *tangine.Graph {
 	g := tangine.NewGraph("ForeignWorkspace")

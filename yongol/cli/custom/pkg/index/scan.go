@@ -82,6 +82,19 @@ func scan(root string, rules *ignore.Matcher) ([]*record, error) {
 	return list, e
 }
 
+// dated reports whether an identity holds the creation time. Without it an
+// inode that was freed and reused looks like the same file.
+func dated(key string) bool { return strings.Count(key, ":") != 1 }
+
+// fileNumber is the device and inode of a Unix identity, dated or not.
+func fileNumber(key string) string {
+	parts := strings.Split(key, ":")
+	if len(parts) != 2 && len(parts) != 3 {
+		return ""
+	}
+	return parts[0] + ":" + parts[1]
+}
+
 // match gives scanned files their previous IDs. Documents marked as deleted come
 // last, and never by file identity: an inode may be reused by an unrelated file.
 func match(old, now []*record) map[int64]bool {
@@ -96,10 +109,31 @@ func match(old, now []*record) map[int64]bool {
 	byPath := func(r *record) string { return r.path }
 	byDigest := func(r *record) string { return r.digest }
 	byCopy := func(r *record) string { return r.digest + "\n" + filepath.Base(r.path) }
+	byIdentity := func(r *record) string {
+		if r.key == "" || !verdict(trustIdentityGraph, "dated", dated(r.key)) {
+			return ""
+		}
+		return r.key
+	}
+	byPathAndDigest := func(r *record) string { return r.digest + "\n" + r.path }
+	// Undated identities come from file systems without creation times and from
+	// older versions. They count only while the content is the same.
+	undated := map[string]bool{}
+	for _, r := range live {
+		if r.key != "" && !dated(r.key) {
+			undated[r.key] = true
+		}
+	}
+	byNumberAndDigest := func(r *record) string {
+		if number := fileNumber(r.key); undated[number] {
+			return number + "\n" + r.digest
+		}
+		return ""
+	}
 	used := map[int64]bool{}
-	matchUnique(live, now, used, func(r *record) string { return r.key }, byPath, byDigest)
+	matchUnique(live, now, used, byIdentity, byPathAndDigest, byNumberAndDigest, byPath, byDigest)
 	matchAny(live, now, used, byCopy, byDigest)
-	matchAny(missing, now, used, func(r *record) string { return r.digest + "\n" + r.path }, byPath, byCopy, byDigest)
+	matchAny(missing, now, used, byPathAndDigest, byPath, byCopy, byDigest)
 	return used
 }
 
