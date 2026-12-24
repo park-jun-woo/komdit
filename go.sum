@@ -40,8 +40,8 @@ github.com/tangine/tangast/go v0.0.0-20261224043941-34cff0ffb676 h1:OKP03BNQb4Gc
 github.com/tangine/tangast/go v0.0.0-20261224043941-34cff0ffb676/go.mod h1:606WZm3vl2k51/kAk6z+z2lcPXKSH1KVRTEvpRFjshU=
 github.com/tangine/tangine/go v1.0.1-0.20261221173640-b81eca9f2422 h1:CvOIZc9Edq+R0+A4nkmCsxjI4LfDuEb+g8rI3wYJhCA=
 github.com/tangine/tangine/go v1.0.1-0.20261221173640-b81eca9f2422/go.mod h1:MlbeRSE10CreeXK6toPHFhcnqMAP8vwnkfB5kOXIP+c=
-github.com/tangine/tangstd/go v0.0.0-20261224033514-b94bc05213b1 h1:VKY1w3zGZue1bht6eZW/gV549Z7O8aUxJIwp6/IctqA=
-github.com/tangine/tangstd/go v0.0.0-20261224033514-b94bc05213b1/go.mod h1:SB6gxcwrkgEgYK4r7mFJx7oqmgOID9AYN0dgU+HLpUk=
+github.com/tangine/tangstd/go v0.0.0-20261224044008-242e06a9f2df h1:rQpbf9QituOsUzatHdULBTgyFjjOuPjJQgA/2/Iz6p8=
+github.com/tangine/tangstd/go v0.0.0-20261224044008-242e06a9f2df/go.mod h1:SB6gxcwrkgEgYK4r7mFJx7oqmgOID9AYN0dgU+HLpUk=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
 go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/mod v0.43.0 h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=

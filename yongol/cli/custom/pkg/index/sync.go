@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tangine/tangast/go/pkg/ignore"
+	"github.com/tangine/tangstd/go/pkg/atomicfile"
 )
 
 func syncFiles(tx *sql.Tx, fn convertFunc) (int, error) {
@@ -367,22 +368,7 @@ func publish(r *record, body string) error {
 	if md == old {
 		return nil
 	}
-	return writeCopy(dir, file, md)
-}
-
-func writeCopy(dir, file, md string) error {
-	f, e := os.CreateTemp(dir, "pending-")
-	if e != nil {
-		return e
-	}
-	_, err := f.WriteString(md)
-	if e = f.Close(); e != nil {
-		return e
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), file)
+	return atomicfile.WriteFile(file, []byte(md), 0o600)
 }
 
 type convertFunc func(string, string) (string, error)

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/tangine/tangstd/go/pkg/atomicfile"
 )
 
 // sourceMissing marks a document whose source is gone while its copy stays in
@@ -204,7 +206,7 @@ func markDeleted(r *record) (string, error) {
 		}
 		body = strings.TrimPrefix(body, deletedNotice)
 	}
-	return sourceMissing, writeCopy(dir, file, head+headerEnd+deletedNotice+body)
+	return sourceMissing, atomicfile.WriteFile(file, []byte(head+headerEnd+deletedNotice+body), 0o600)
 }
 
 func markedDeleted(file string, id int64) (bool, error) {
