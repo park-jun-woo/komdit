@@ -1,6 +1,7 @@
 package index
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,7 +10,7 @@ import (
 )
 
 // Copies are written inside docs. A temporary file left there by a killed run
-// must stay out of the index, and a finished run must leave none.
+// must stay out of the index and is removed by the next run, but nothing else is.
 func TestPublishedFiles(t *testing.T) {
 	t.Chdir(t.TempDir())
 	must := func(err error) {
@@ -43,7 +44,7 @@ func TestPublishedFiles(t *testing.T) {
 		if runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
 			t.Fatalf("mode %o", info.Mode().Perm())
 		}
-		names("docs", ".tmp-1 "+copyName(1))
+		names("docs", ".tmp-1.txt .tmp-2 .tmp-note "+copyName(1))
 		pending, err := filepath.Glob(home + "/pending-*")
 		must(err)
 		if len(pending) != 0 {
@@ -52,12 +53,30 @@ func TestPublishedFiles(t *testing.T) {
 	}
 	must(initialize("."))
 	must(os.WriteFile("docs/.tmp-1", []byte("half"), 0600))
+	must(os.WriteFile("docs/.tmp-1.txt", nil, 0600))
+	must(os.WriteFile("docs/.tmp-note", nil, 0600))
+	must(os.Mkdir("docs/.tmp-2", 0700))
 	must(os.WriteFile("a.txt", []byte("one"), 0600))
 	must(run("sync"))
 	check(headerEnd + "one\n\n")
 	must(os.WriteFile("a.txt", []byte("two"), 0600))
 	must(run("sync"))
 	check(headerEnd + "two\n\n")
+
+	// While another command holds the index, the file may still be in use.
+	must(os.WriteFile("docs/.tmp-3", []byte("half"), 0600))
+	db, err := sql.Open("sqlite", "file:"+home+"/index.db?_txlock=immediate")
+	must(err)
+	defer db.Close()
+	tx, err := db.Begin()
+	must(err)
+	if run("sync") == nil {
+		t.Fatal("ignored the lock")
+	}
+	must(tx.Rollback())
+	if _, err = os.Stat("docs/.tmp-3"); err != nil {
+		t.Fatal(err)
+	}
 	must(os.Remove("a.txt"))
 	must(run("sync"))
 	check(headerEnd + deletedNotice + "two\n\n")

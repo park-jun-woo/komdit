@@ -7,6 +7,8 @@ import (
 	"fmt"
 	_ "modernc.org/sqlite"
 	"os"
+	"path/filepath"
+	"regexp"
 )
 
 // New indexes use home. An index created before the rename stays in legacyHome.
@@ -217,6 +219,27 @@ func (mode batchMode) perform(op string, roots ...string) error {
 	return runSelected(db, mode.convert, mode.syncAvailable)
 }
 
+// leftover is the name atomicfile gives a file it is still writing.
+var leftover = regexp.MustCompile(`^\.tmp-[0-9]+$`)
+
+// removeLeftovers clears what a killed run left in docs. Copies are written
+// only under the write lock of the index, so the caller must hold it: then no
+// other command is still writing these files.
+func removeLeftovers() {
+	entries, err := os.ReadDir("docs")
+	if err != nil {
+		return // Writing the copies reports it.
+	}
+	for _, entry := range entries {
+		if !leftover.MatchString(entry.Name()) || !entry.Type().IsRegular() {
+			continue
+		}
+		if err = os.Remove(filepath.Join("docs", entry.Name())); err != nil {
+			fmt.Fprintln(os.Stderr, "WARN: unfinished copy not removed:", err)
+		}
+	}
+}
+
 func runSync(db *sql.DB, fn convertFunc) error {
 	return runSelected(db, fn, batchMode{}.syncAvailable)
 }
@@ -237,6 +260,7 @@ func runSelected(db *sql.DB, fn convertFunc, process func(*sql.Tx, convertFunc, 
 		tx, err = db.Begin()
 		return tx, err
 	}
+	removeLeftovers()
 	failures, partial, err := process(tx, fn, checkpoint)
 	if errors.Is(err, errStopped) {
 		// Copies already written to docs must stay known to the index.
