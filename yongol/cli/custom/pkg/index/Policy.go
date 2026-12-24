@@ -4,7 +4,7 @@ package index
 
 import (
 	tangine "github.com/tangine/tangine/go/pkg/tangine"
-	비교 "github.com/tangine/tangstd/go/expression"
+	비교 "github.com/tangine/tangstd/go/pkg/expression"
 )
 
 func CheckingBatchConflict(ctx tangine.Context, backing tangine.Backing) (float64, any) {

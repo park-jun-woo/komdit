@@ -8,7 +8,7 @@ require (
 	github.com/go-fast-docs/go-fast-core v0.10.0
 	github.com/park-jun-woo/tomun/go v0.0.0-20261223184042-f01c5325c2d9
 	github.com/tangine/tangine/go v1.0.1-0.20261221173640-b81eca9f2422
-	github.com/tangine/tangstd/go v0.0.0-20261221173745-a0e08a177c4f
+	github.com/tangine/tangstd/go v0.0.0-20261224033514-b94bc05213b1
 	golang.org/x/sys v0.49.0
 	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.62.0
