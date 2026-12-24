@@ -1,6 +1,7 @@
 package index
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -89,6 +90,35 @@ func TestCommitWaitsForReader(t *testing.T) {
 	f.write("c.txt", "gamma")
 	f.must(run("sync"))
 	f.copies(3)
+}
+
+// watch waits for an index in use, whether it is busy at the start or later.
+func TestWatchWaitsForBusyIndex(t *testing.T) {
+	f := newDeletedFixture(t, map[string]string{"a.txt": "alpha"})
+	f.write("b.txt", "beta")
+	db, err := sql.Open("sqlite", home+"/index.db")
+	f.must(err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec("BEGIN EXCLUSIVE")
+	f.must(err)
+	old := waitWatch
+	defer func() { waitWatch = old }()
+	waits := 0
+	waitWatch = func(context.Context) bool {
+		if waits++; waits > 1 {
+			return false
+		}
+		f.copies(1)
+		_, err := db.Exec("ROLLBACK")
+		f.must(err)
+		return true
+	}
+	f.must(watch(context.Background()))
+	if waits != 2 {
+		t.Fatal("cycles", waits)
+	}
+	f.copies(2)
 }
 
 func TestWriterRefusesWriters(t *testing.T) {

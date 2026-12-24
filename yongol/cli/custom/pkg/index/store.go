@@ -60,18 +60,30 @@ func watch(c any) error {
 	if _, e := os.Stat(dir + "/index.db"); e != nil {
 		return e
 	}
-	if e := refuseForeign(dir); e != nil {
-		return e
+	ctx, ok := c.(context.Context)
+	if !ok {
+		ctx = context.Background()
+	}
+	// An index in use is free again later, unlike one that belongs elsewhere.
+	// Until it can be read, nothing is written to it, not even the lock.
+	for {
+		e := refuseForeign(dir)
+		if e == nil {
+			break
+		}
+		if !errors.Is(e, errIndexBusy) {
+			return e
+		}
+		fmt.Fprintln(os.Stderr, e)
+		if !waitWatch(ctx) {
+			return nil
+		}
 	}
 	lock, e := lockWatch(dir)
 	if e != nil {
 		return e
 	}
 	defer lock.Close()
-	ctx, ok := c.(context.Context)
-	if !ok {
-		ctx = context.Background()
-	}
 	reports := startPyeonjeonWatch(ctx)
 	defer reports.close()
 	for {
