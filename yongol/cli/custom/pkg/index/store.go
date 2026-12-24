@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 // New indexes use home. An index created before the rename stays in legacyHome.
@@ -143,7 +144,7 @@ func (mode batchMode) perform(op string, roots ...string) error {
 		}
 	}
 	if op == "init" {
-		db, err := sql.Open("sqlite", "file:"+dir+"/index.db?_txlock=immediate")
+		db, err := openWritable(dir)
 		if err != nil {
 			return err
 		}
@@ -166,9 +167,12 @@ func (mode batchMode) perform(op string, roots ...string) error {
 		}
 		return tx.Commit()
 	}
-	db, err := openIndex(dir, op)
+	db, lock, err := openIndex(dir, op)
 	if err != nil {
 		return err
+	}
+	if lock != nil {
+		defer lock.Close()
 	}
 	defer db.Close()
 	if op == "list" {
@@ -178,34 +182,9 @@ func (mode batchMode) perform(op string, roots ...string) error {
 		return manageSources(db, op, roots[0])
 	}
 	if op == "status" {
-		rows, err := db.Query("SELECT state,count(*) FROM files GROUP BY state")
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var s string
-			var n int
-			if err = rows.Scan(&s, &n); err != nil {
-				return err
-			}
-			fmt.Println(s, n)
-		}
-		if err = rows.Err(); err != nil {
-			return err
-		}
-		rows, err = db.Query("SELECT path,reason FROM files WHERE state IN ('failed','partial','skipped') OR (state IN ('active','empty') AND reason!='')")
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var p, r string
-			if err = rows.Scan(&p, &r); err != nil {
-				return err
-			}
-			fmt.Printf("%q %q\n", p, r)
-		}
-		return rows.Err()
+		text, err := describeIndex(db)
+		fmt.Print(text)
+		return err
 	}
 	if op == "prune" {
 		return previewPrune(db)
@@ -217,6 +196,41 @@ func (mode batchMode) perform(op string, roots ...string) error {
 		return runSelected(db, mode.convert, mode.retryOnly)
 	}
 	return runSelected(db, mode.convert, mode.syncAvailable)
+}
+
+// describeIndex returns the text of mdman status. The query must not stay open
+// while a terminal or a pager holds up the output.
+func describeIndex(db *sql.DB) (string, error) {
+	var text strings.Builder
+	rows, err := db.Query("SELECT state,count(*) FROM files GROUP BY state")
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s string
+		var n int
+		if err = rows.Scan(&s, &n); err != nil {
+			return text.String(), err
+		}
+		fmt.Fprintln(&text, s, n)
+	}
+	if err = rows.Err(); err != nil {
+		return text.String(), err
+	}
+	issues, err := db.Query("SELECT path,reason FROM files WHERE state IN ('failed','partial','skipped') OR (state IN ('active','empty') AND reason!='')")
+	if err != nil {
+		return text.String(), err
+	}
+	defer issues.Close()
+	for issues.Next() {
+		var p, r string
+		if err = issues.Scan(&p, &r); err != nil {
+			return text.String(), err
+		}
+		fmt.Fprintf(&text, "%q %q\n", p, r)
+	}
+	return text.String(), issues.Err()
 }
 
 // leftover is the name atomicfile gives a file it is still writing.

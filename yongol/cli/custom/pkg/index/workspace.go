@@ -64,9 +64,12 @@ func containsForeign(parent, child string) bool {
 // openReadOnly never changes the index, not even to roll back a journal: on a
 // drive shared by two systems that journal may belong to a running sync whose
 // lock is not visible here. In that case the file is read as it is.
+//
+// While a query runs, a commit has to wait. Read everything before printing or
+// doing other slow work.
 func openReadOnly(dir string) (*sql.DB, error) {
 	var failure error
-	for _, mode := range []string{"mode=ro&_pragma=busy_timeout(1000)", "mode=ro&immutable=1"} {
+	for _, mode := range []string{"mode=ro&" + waitForLock, "mode=ro&immutable=1"} {
 		db, err := sql.Open("sqlite", "file:"+dir+"/index.db?"+mode)
 		if err != nil {
 			return nil, err
@@ -215,6 +218,18 @@ func recordOwner(tx *sql.Tx) error {
 	return err
 }
 
+// A commit needs the index alone for a moment, and so waits for the queries that
+// are running; no new one starts meanwhile. Without waiting, any mdman status
+// could end a running sync.
+const waitForLock = "_pragma=busy_timeout(10000)"
+
+// openWritable opens the index for the holder of lockWriter. Without
+// cache_spill a large transaction would write to the index before its commit
+// and lock out every reader from then on.
+func openWritable(dir string) (*sql.DB, error) {
+	return sql.Open("sqlite", "file:"+dir+"/index.db?_txlock=immediate&_pragma=cache_spill(0)&"+waitForLock)
+}
+
 func indexBusy(err error) bool {
 	var failure *sqlite.Error
 	return errors.As(err, &failure) && failure.Code()&0xff == sqlite3.SQLITE_BUSY
@@ -233,28 +248,39 @@ func explainBusy(err error) error {
 // not one of them: even its preview judges whether sources are gone.
 func readsOnly(op string) bool { return op == "status" || op == "list" }
 
+// changes lists the commands that write. The preview of prune does not.
+func changes(op string) bool { return !readsOnly(op) && op != "prune" }
+
 // openIndex opens an existing index for op and makes sure it is ours first.
-func openIndex(dir, op string) (*sql.DB, error) {
+// Close the lock, which is nil for commands that only read, after the index.
+func openIndex(dir, op string) (*sql.DB, *os.File, error) {
 	origin, err := readOrigin(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if verdict(refuseWorkspaceGraph, "foreign", origin.foreign, "reads", readsOnly(op)) {
-		return nil, foreignError(origin)
+		return nil, nil, foreignError(origin)
 	}
 	if origin.foreign {
 		fmt.Fprintf(os.Stderr, "WARN: this workspace belongs to %s; showing its last recorded state. Other commands work only there.\n", origin.name())
-		return openReadOnly(dir)
 	}
-	db, err := sql.Open("sqlite", "file:"+dir+"/index.db?_txlock=immediate")
+	if !changes(op) {
+		db, err := openReadOnly(dir)
+		return db, nil, err
+	}
+	lock, err := lockWriter(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if origin.recorded == "" && !readsOnly(op) && op != "prune" {
+	db, err := openWritable(dir)
+	if err == nil && origin.recorded == "" {
 		if err = claimWorkspace(db); err != nil {
 			db.Close()
-			return nil, err
 		}
 	}
-	return db, nil
+	if err != nil {
+		lock.Close()
+		return nil, nil, err
+	}
+	return db, lock, nil
 }

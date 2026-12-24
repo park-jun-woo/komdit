@@ -15,20 +15,38 @@ import (
 )
 
 var errWatchRunning = errors.New("mdman watch is already running for this index")
+var errFileLocked = errors.New("locked by another process")
 var errWindowsOnly = errors.New("watch --install, --uninstall and --status are only available on Windows")
+
+// lockFile fails with errFileLocked instead of waiting.
 var lockFile func(*os.File) error
 var logonUser = func() (string, []string, error) { return "", nil, errWindowsOnly }
 var runTaskScript = func(string, []string, string, string) (taskReply, error) { return taskReply{}, errWindowsOnly }
 
-// lockWatch holds one watch per index, however it was started. The OS drops
-// the lock when the process ends, so a crash leaves nothing to clean up.
+// lockWatch holds one watch per index, however it was started.
 func lockWatch(dir string) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(dir, "watch.lock"), os.O_RDWR|os.O_CREATE, 0600)
+	return lockHome(dir, "watch.lock", errWatchRunning)
+}
+
+// lockWriter holds one command that changes the index. A sync commits document
+// by document and holds no lock of the database in between, so without this one
+// a second command could get in there and make the running sync fail.
+func lockWriter(dir string) (*os.File, error) {
+	return lockHome(dir, "sync.lock", errIndexBusy)
+}
+
+// lockHome returns held when another process has the lock. The OS drops it when
+// the process ends, so a crash leaves nothing to clean up.
+func lockHome(dir, name string, held error) (*os.File, error) {
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_RDWR|os.O_CREATE, 0600)
 	if err != nil {
 		return nil, err
 	}
 	if err = lockFile(f); err != nil {
 		f.Close()
+		if errors.Is(err, errFileLocked) {
+			err = held
+		}
 		return nil, err
 	}
 	return f, nil
