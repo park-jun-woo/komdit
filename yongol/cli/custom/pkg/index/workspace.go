@@ -128,8 +128,20 @@ func copyFile(from, to string) error {
 
 // workspaceOrigin is what an index tells about where it is used.
 type workspaceOrigin struct {
-	recorded string // runtime.GOOS of the system that owns it, "" in older indexes
-	foreign  bool
+	recorded string   // runtime.GOOS of the system that owns it, "" in older indexes
+	foreign  bool     // of the other system, or not certainly of this one
+	traces   traceSet // what an index without a record was judged by
+}
+
+// belongs completes the sentence "this workspace ...".
+func (o workspaceOrigin) belongs() string {
+	switch {
+	case o.traces.own:
+		return "was last synced partly on " + runtime.GOOS + " and partly on " + o.name()
+	case o.traces.files:
+		return "was last synced on " + o.name()
+	}
+	return "belongs to " + o.name()
 }
 
 func (o workspaceOrigin) name() string {
@@ -182,39 +194,45 @@ func originOf(db *sql.DB) (workspaceOrigin, error) {
 		origin.foreign = verdict(foreignWorkspaceGraph, "recorded", origin.recorded, "current", runtime.GOOS)
 		return origin, nil
 	}
-	own, other, err := systemTraces(db)
-	if err != nil {
+	if origin.traces, err = systemTraces(db); err != nil {
 		return origin, err
 	}
-	origin.foreign = verdict(foreignTraceGraph, "other", other, "own", own)
+	origin.foreign = verdict(foreignTraceGraph, "other", origin.traces.other, "root", origin.traces.own && !origin.traces.files)
 	return origin, nil
 }
 
+// traceSet tells which systems wrote the paths or, with files set, the file
+// identities that an index holds.
+type traceSet struct{ own, other, files bool }
+
 // systemTraces looks for the forms of both systems in an index without a
-// record. Sources and documents in use come first: retired rows may be left
-// from an earlier time when the folder was used on the other system.
-func systemTraces(db *sql.DB) (own, other bool, err error) {
+// record. Absolute sources decide. The working folder is stored as "." and
+// does not tell, so then the last sync counts: it renews the identity of every
+// document in use, while failed rows may keep an older one and retired rows do.
+func systemTraces(db *sql.DB) (traceSet, error) {
+	var found traceSet
 	note := func(system string) {
-		own = own || system == ownSystem()
-		other = other || system != "" && system != ownSystem()
+		found.own = found.own || system == ownSystem()
+		found.other = found.other || system != "" && system != ownSystem()
 	}
 	roots, err := readSources(db)
 	if err != nil {
-		return false, false, err
+		return found, err
 	}
 	for _, root := range roots {
 		note(pathSystem(root))
 	}
 	const retired = "('deleted','" + sourceMissing + "','excluded')"
-	for _, rows := range []string{"NOT IN " + retired, "IN " + retired} {
-		if err = identityTraces(db, rows, note); err != nil {
-			return false, false, err
-		}
-		if own || other {
+	for _, rows := range []string{"NOT IN ('failed'," + retired[1:], "='failed'", "IN " + retired} {
+		if found.own || found.other {
 			break
 		}
+		found.files = true
+		if err = identityTraces(db, rows, note); err != nil {
+			return found, err
+		}
 	}
-	return own, other, nil
+	return found, nil
 }
 
 func identityTraces(db *sql.DB, states string, note func(string)) error {
@@ -239,7 +257,12 @@ func identityTraces(db *sql.DB, states string, note func(string)) error {
 }
 
 func foreignError(origin workspaceOrigin) error {
-	return service.New(501, "foreign_workspace", fmt.Sprintf("this workspace belongs to %s, but this mdman runs on %s; nothing was changed. Paths and file IDs differ, so use a workspace from one operating system only: run mdman on %s, or run mdman init in a separate folder", origin.name(), runtime.GOOS, origin.name()))
+	advice := fmt.Sprintf("run mdman on %s, or run mdman init in a separate folder", origin.name())
+	if origin.traces.files {
+		// Older versions sync in a workspace of the other system without asking.
+		advice += fmt.Sprintf(". If it is your %s workspace and was only once synced on the other system, run mdman sync of v0.2.1 here once and then continue with this version", runtime.GOOS)
+	}
+	return service.New(501, "foreign_workspace", fmt.Sprintf("this workspace %s, but this mdman runs on %s; nothing was changed. Paths and file IDs differ, so use a workspace from one operating system only: %s", origin.belongs(), runtime.GOOS, advice))
 }
 
 // refuseForeign guards the commands that change something.
@@ -316,7 +339,7 @@ func openIndex(dir, op string) (*sql.DB, *os.File, error) {
 		return nil, nil, foreignError(origin)
 	}
 	if origin.foreign {
-		fmt.Fprintf(os.Stderr, "WARN: this workspace belongs to %s; showing its last recorded state. Other commands work only there.\n", origin.name())
+		fmt.Fprintf(os.Stderr, "WARN: this workspace %s; showing its last recorded state. Other commands do not run here.\n", origin.belongs())
 	}
 	if !changes(op) {
 		db, unfinished, err := openReadOnly(dir)

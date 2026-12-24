@@ -207,6 +207,61 @@ func TestForeignSourceIsOffline(t *testing.T) {
 	kept("unknown source")
 }
 
+// What an older version left behind when it synced on the other system.
+func TestTracesOfBothSystems(t *testing.T) {
+	other := foreignForm()
+	for name, c := range map[string]struct {
+		root    string // added to the working folder
+		change  string
+		foreign bool
+		says    string
+	}{
+		"last sync elsewhere":           {"", "UPDATE files SET identity=?", true, "was last synced on"},
+		"interrupted there":             {"", "UPDATE files SET identity=? WHERE id=1", true, "partly on"},
+		"synced here again, one failed": {"", "UPDATE files SET identity=?,state='failed' WHERE id=1", false, ""},
+		"synced here again, one gone":   {"", "UPDATE files SET identity=?,state='missing' WHERE id=1", false, ""},
+		"only failed ones left":         {"", "UPDATE files SET identity=?,state='failed'", true, "was last synced on"},
+		"source of this system":         {t.TempDir(), "UPDATE files SET identity=?", false, ""},
+		"source of the other system":    {other.root, "SELECT ?", true, "belongs to"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := stopFixture(t, 0)
+			f.must(execute("remove", f.source))
+			f.must(execute("add", "."))
+			for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+				f.must(os.WriteFile(name, []byte(name), 0600))
+			}
+			f.must(run("sync"))
+			f.rows(3)
+			if c.root != "" {
+				indexExec(t, "INSERT INTO source VALUES (?)", c.root)
+			}
+			indexExec(t, c.change, other.identity)
+			indexExec(t, "DROP TABLE workspace")
+			origin, err := readOrigin(home)
+			f.must(err)
+			if origin.foreign != c.foreign {
+				t.Fatalf("%+v", origin)
+			}
+			if !c.foreign {
+				f.must(run("sync"))
+				f.copies(3)
+				return
+			}
+			before := workspaceFiles(t)
+			err = run("sync")
+			wantForeign(t, "sync", err)
+			if !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "v0.2.1") != (c.root == "") {
+				t.Fatal(err)
+			}
+			f.must(run("status"))
+			if !maps.Equal(before, workspaceFiles(t)) {
+				t.Fatal("workspace changed")
+			}
+		})
+	}
+}
+
 func TestContainsForeignPath(t *testing.T) {
 	for _, c := range []struct {
 		parent, child string

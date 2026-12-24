@@ -717,8 +717,8 @@ var foreignWorkspaceGraph = newForeignWorkspaceGraph()
 func newForeignTraceGraph() *tangine.Graph {
 	g := tangine.NewGraph("ForeignTrace")
 	dareunUnyeongchejeKkol := g.Rule(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"other"}}})
-	hyeonjaeUnyeongchejeKkol := g.Except(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"own"}}})
-	hyeonjaeUnyeongchejeKkol.Attacks(dareunUnyeongchejeKkol)
+	hyeonjaeUnyeongchejeWonbon := g.Except(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"root"}}})
+	hyeonjaeUnyeongchejeWonbon.Attacks(dareunUnyeongchejeKkol)
 
 	return g
 }
