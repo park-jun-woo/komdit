@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// tomunIndex creates dir/index.db with one document per given state.
-func tomunIndex(t *testing.T, dir string, states ...any) {
+// pyeonjeonIndex creates dir/index.db with one document per given state.
+func pyeonjeonIndex(t *testing.T, dir string, states ...any) {
 	t.Helper()
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -29,19 +29,19 @@ func tomunIndex(t *testing.T, dir string, states ...any) {
 	}
 }
 
-func tomunRefused(t *testing.T, want error) {
+func pyeonjeonRefused(t *testing.T, want error) {
 	t.Helper()
 	// Comparing the exact value also proves that no cause is attached.
-	if counts, err := readTomunCounts(); err != want || counts != nil {
+	if counts, err := readPyeonjeonCounts(); err != want || counts != nil {
 		t.Fatalf("counts=%v err=%v, want %v", counts, err, want)
 	}
 }
 
-func TestReadTomunCounts(t *testing.T) {
+func TestReadPyeonjeonCounts(t *testing.T) {
 	for _, dir := range []string{home, legacyHome} {
 		t.Run(dir, func(t *testing.T) {
 			t.Chdir(t.TempDir())
-			tomunIndex(t, dir,
+			pyeonjeonIndex(t, dir,
 				"active", "active", "empty", "partial", "recovered", "failed", "failed", "failed",
 				"skipped", "excluded", "missing", "deleted",
 				"secret-state", "ACTIVE", "", nil)
@@ -57,7 +57,7 @@ func TestReadTomunCounts(t *testing.T) {
 			defer out.Close()
 			stdout := os.Stdout
 			os.Stdout = out
-			got, err := readTomunCounts()
+			got, err := readPyeonjeonCounts()
 			os.Stdout = stdout
 			if err != nil {
 				t.Fatal(err)
@@ -85,30 +85,30 @@ func TestReadTomunCounts(t *testing.T) {
 	}
 }
 
-func TestReadTomunCountsEmpty(t *testing.T) {
+func TestReadPyeonjeonCountsEmpty(t *testing.T) {
 	t.Chdir(t.TempDir())
-	tomunIndex(t, home)
-	if counts, err := readTomunCounts(); err != nil || counts == nil || len(counts) != 0 {
+	pyeonjeonIndex(t, home)
+	if counts, err := readPyeonjeonCounts(); err != nil || counts == nil || len(counts) != 0 {
 		t.Fatal(counts, err)
 	}
 }
 
-func TestReadTomunCountsCreatesNothing(t *testing.T) {
+func TestReadPyeonjeonCountsCreatesNothing(t *testing.T) {
 	t.Chdir(t.TempDir())
-	tomunRefused(t, errTomunIndex)
+	pyeonjeonRefused(t, errPyeonjeonIndex)
 	if entries, err := os.ReadDir("."); err != nil || len(entries) != 0 {
 		t.Fatal(entries, err)
 	}
 	if err := os.Mkdir(home, 0700); err != nil {
 		t.Fatal(err)
 	}
-	tomunRefused(t, errTomunIndex)
+	pyeonjeonRefused(t, errPyeonjeonIndex)
 	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
 		t.Fatal(entries, err)
 	}
 }
 
-func TestReadTomunCountsUnreadable(t *testing.T) {
+func TestReadPyeonjeonCountsUnreadable(t *testing.T) {
 	for _, body := range []string{"", "secret text that is not a database"} {
 		t.Chdir(t.TempDir())
 		if err := os.Mkdir(home, 0700); err != nil {
@@ -117,29 +117,29 @@ func TestReadTomunCountsUnreadable(t *testing.T) {
 		if err := os.WriteFile(home+"/index.db", []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
-		tomunRefused(t, errTomunRead)
+		pyeonjeonRefused(t, errPyeonjeonRead)
 		if got, err := os.ReadFile(home + "/index.db"); err != nil || string(got) != body {
 			t.Fatalf("index changed: %q %v", got, err)
 		}
 	}
 }
 
-func TestReadTomunCountsConflict(t *testing.T) {
+func TestReadPyeonjeonCountsConflict(t *testing.T) {
 	t.Chdir(t.TempDir())
-	tomunIndex(t, home, "active")
-	tomunIndex(t, legacyHome, "active")
-	tomunRefused(t, errTomunIndex)
+	pyeonjeonIndex(t, home, "active")
+	pyeonjeonIndex(t, legacyHome, "active")
+	pyeonjeonRefused(t, errPyeonjeonIndex)
 }
 
-func TestReadTomunCountsSymlink(t *testing.T) {
+func TestReadPyeonjeonCountsSymlink(t *testing.T) {
 	other := filepath.Join(t.TempDir(), "other")
-	tomunIndex(t, other, "active")
+	pyeonjeonIndex(t, other, "active")
 
 	t.Chdir(t.TempDir())
 	if err := os.Symlink(other, home); err != nil {
 		t.Skip("symbolic links are not available:", err)
 	}
-	tomunRefused(t, errTomunIndex)
+	pyeonjeonRefused(t, errPyeonjeonIndex)
 
 	t.Chdir(t.TempDir())
 	if err := os.Mkdir(home, 0700); err != nil {
@@ -148,13 +148,13 @@ func TestReadTomunCountsSymlink(t *testing.T) {
 	if err := os.Symlink(filepath.Join(other, "index.db"), home+"/index.db"); err != nil {
 		t.Fatal(err)
 	}
-	tomunRefused(t, errTomunIndex)
+	pyeonjeonRefused(t, errPyeonjeonIndex)
 }
 
-func TestTomunReadOnlyRefusesWrites(t *testing.T) {
+func TestPyeonjeonReadOnlyRefusesWrites(t *testing.T) {
 	t.Chdir(t.TempDir())
-	tomunIndex(t, home, "active")
-	db, err := sql.Open("sqlite", "file:"+home+"/index.db"+tomunReadOnly)
+	pyeonjeonIndex(t, home, "active")
+	db, err := sql.Open("sqlite", "file:"+home+"/index.db"+pyeonjeonReadOnly)
 	if err != nil {
 		t.Fatal(err)
 	}

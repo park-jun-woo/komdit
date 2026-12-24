@@ -10,44 +10,44 @@ import (
 
 // mode=ro makes SQLite refuse to create or change the index. The timeout only
 // waits out the short moment in which a running sync commits.
-const tomunReadOnly = "?mode=ro&_pragma=busy_timeout(100)"
+const pyeonjeonReadOnly = "?mode=ro&_pragma=busy_timeout(100)"
 
 // Only these states may leave this computer. Any other value is left out.
-const tomunCountsQuery = `SELECT state,count(*) FROM files
+const pyeonjeonCountsQuery = `SELECT state,count(*) FROM files
 WHERE state IN ('active','empty','partial','recovered','failed','skipped','excluded','` + sourceMissing + `','deleted')
 GROUP BY state`
 
 // The causes are dropped on purpose: they may contain paths or stored values.
 var (
-	errTomunIndex = errors.New("index is not available")
-	errTomunRead  = errors.New("index could not be read")
+	errPyeonjeonIndex = errors.New("index is not available")
+	errPyeonjeonRead  = errors.New("index could not be read")
 )
 
-// readTomunCounts returns the number of documents per state for the index in
+// readPyeonjeonCounts returns the number of documents per state for the index in
 // the working folder. States without documents have no entry.
-func readTomunCounts() (map[string]int, error) {
+func readPyeonjeonCounts() (map[string]int, error) {
 	dir, err := indexHome()
 	if err != nil {
-		return nil, errTomunIndex
+		return nil, errPyeonjeonIndex
 	}
 	path := dir + "/index.db"
 	// Lstat does not follow links, so a linked index is refused as in execute.
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return nil, errTomunIndex
+		return nil, errPyeonjeonIndex
 	}
 	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
-		return nil, errTomunIndex
+		return nil, errPyeonjeonIndex
 	}
-	db, err := sql.Open("sqlite", "file:"+path+tomunReadOnly)
+	db, err := sql.Open("sqlite", "file:"+path+pyeonjeonReadOnly)
 	if err != nil {
-		return nil, errTomunRead
+		return nil, errPyeonjeonRead
 	}
 	defer db.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	rows, err := db.QueryContext(ctx, tomunCountsQuery)
+	rows, err := db.QueryContext(ctx, pyeonjeonCountsQuery)
 	if err != nil {
-		return nil, errTomunRead
+		return nil, errPyeonjeonRead
 	}
 	defer rows.Close()
 	counts := make(map[string]int)
@@ -55,12 +55,12 @@ func readTomunCounts() (map[string]int, error) {
 		var state string
 		var n int
 		if err = rows.Scan(&state, &n); err != nil {
-			return nil, errTomunRead
+			return nil, errPyeonjeonRead
 		}
 		counts[state] = n
 	}
 	if rows.Err() != nil {
-		return nil, errTomunRead
+		return nil, errPyeonjeonRead
 	}
 	return counts, nil
 }

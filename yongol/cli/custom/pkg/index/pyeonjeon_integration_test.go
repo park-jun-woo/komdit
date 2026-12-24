@@ -18,13 +18,13 @@ import (
 
 // The real SDK speaks to a loopback-only test broker. A status request must
 // use the last result even when a new file exists by the time it arrives.
-func TestWatchTomunRoundTrip(t *testing.T) {
+func TestWatchPyeonjeonRoundTrip(t *testing.T) {
 	t.Chdir(t.TempDir())
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)
 	t.Setenv("LOCALAPPDATA", cache)
 	root := t.TempDir()
-	for _, key := range []string{"TOMUN_CLIENT_CA_FILE", "TOMUN_CLIENT_CERT_FILE", "TOMUN_CLIENT_KEY_FILE", "MDMAN_OCR_MODEL", "MDMAN_IMAGE_MODEL"} {
+	for _, key := range []string{"PYEONJEON_CLIENT_CA_FILE", "PYEONJEON_CLIENT_CERT_FILE", "PYEONJEON_CLIENT_KEY_FILE", "MDMAN_OCR_MODEL", "MDMAN_IMAGE_MODEL"} {
 		t.Setenv(key, "")
 	}
 	instance := "mdman-test"
@@ -33,8 +33,8 @@ func TestWatchTomunRoundTrip(t *testing.T) {
 	if err := os.WriteFile(key, []byte(token), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("TOMUN_CLIENT_TOKEN_FILE", key)
-	t.Setenv("TOMUN_CLIENT_INSTANCE", instance)
+	t.Setenv("PYEONJEON_CLIENT_TOKEN_FILE", key)
+	t.Setenv("PYEONJEON_CLIENT_INSTANCE", instance)
 	if err := os.WriteFile(filepath.Join(root, "private-name.txt"), []byte("private-body"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestWatchTomunRoundTrip(t *testing.T) {
 		cancel()
 	}))
 	defer server.Close()
-	t.Setenv("TOMUN_CLIENT_URL", "ws"+strings.TrimPrefix(server.URL, "http")+"/ws")
+	t.Setenv("PYEONJEON_CLIENT_URL", "ws"+strings.TrimPrefix(server.URL, "http")+"/ws")
 	if err := watch(ctx); err != nil {
 		t.Fatal(err)
 	}

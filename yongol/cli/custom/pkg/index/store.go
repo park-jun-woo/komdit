@@ -67,7 +67,7 @@ func watch(c any) error {
 	if !ok {
 		ctx = context.Background()
 	}
-	reports := startTomunWatch(ctx)
+	reports := startPyeonjeonWatch(ctx)
 	defer reports.close()
 	for {
 		var converted int

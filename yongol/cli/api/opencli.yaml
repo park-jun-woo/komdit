@@ -145,15 +145,15 @@ commands:
       OCR을 사용한다면 로그인 후에도 같은 사용자 환경에서 작동하는지 확인하세요.
       OCR 설정과 중단 복구는 mdman help sync를 참고하세요.
 
-      선택 사항 · Tomun 연동 (기본은 독립 실행)
-      watch를 실행할 때 TOMUN_CLIENT_URL을 명시한 경우에만 Tomun 서버에 연결합니다.
+      선택 사항 · 편전(Pyeonjeon) 연동 (기본은 독립 실행)
+      watch를 실행할 때 PYEONJEON_CLIENT_URL을 명시한 경우에만 편전 서버에 연결합니다.
       sync, status 등 다른 명령은 이 값이 있어도 연결하지 않습니다.
-        TOMUN_CLIENT_URL         서버 주소. 지정해야 연결합니다.
-        TOMUN_CLIENT_INSTANCE    인스턴스 이름
-        TOMUN_CLIENT_TOKEN_FILE  루프백 ws:// 연결의 토큰 파일
-        TOMUN_CLIENT_CA_FILE     원격 wss:// 서버 인증서를 검증할 CA 파일
-        TOMUN_CLIENT_CERT_FILE   원격 wss:// 연결의 클라이언트 인증서 파일
-        TOMUN_CLIENT_KEY_FILE    위 인증서의 개인 키 파일
+        PYEONJEON_CLIENT_URL         서버 주소. 지정해야 연결합니다.
+        PYEONJEON_CLIENT_INSTANCE    인스턴스 이름
+        PYEONJEON_CLIENT_TOKEN_FILE  루프백 ws:// 연결의 토큰 파일
+        PYEONJEON_CLIENT_CA_FILE     원격 wss:// 서버 인증서를 검증할 CA 파일
+        PYEONJEON_CLIENT_CERT_FILE   원격 wss:// 연결의 클라이언트 인증서 파일
+        PYEONJEON_CLIENT_KEY_FILE    위 인증서의 개인 키 파일
       동기화가 끝나면 <instance>.result로 최신 색인 집계와 성공 여부를 발행합니다.
       <instance>.status.requested를 받으면 <instance>.status로 마지막 완료 결과만 응답합니다.
       방금 끝난 동기화의 성공 여부, 상태별 건수(실패 건수 포함), 새 변환 건수만 보냅니다.
