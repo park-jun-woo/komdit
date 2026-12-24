@@ -58,6 +58,9 @@ func watch(c any) error {
 	if _, e := os.Stat(dir + "/index.db"); e != nil {
 		return e
 	}
+	if e := refuseForeign(dir); e != nil {
+		return e
+	}
 	lock, e := lockWatch(dir)
 	if e != nil {
 		return e
@@ -134,12 +137,12 @@ func (mode batchMode) execute(op string, roots ...string) error {
 			}
 		}
 	}
-	db, err := sql.Open("sqlite", "file:"+dir+"/index.db?_txlock=immediate")
-	if err != nil {
-		return err
-	}
-	defer db.Close()
 	if op == "init" {
+		db, err := sql.Open("sqlite", "file:"+dir+"/index.db?_txlock=immediate")
+		if err != nil {
+			return err
+		}
+		defer db.Close()
 		tx, e := db.Begin()
 		if e != nil {
 			return e
@@ -153,8 +156,16 @@ func (mode batchMode) execute(op string, roots ...string) error {
 				return e
 			}
 		}
+		if e = recordOwner(tx); e != nil {
+			return e
+		}
 		return tx.Commit()
 	}
+	db, err := openIndex(dir, op)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
 	if op == "list" {
 		return manageSources(db, op, "")
 	}

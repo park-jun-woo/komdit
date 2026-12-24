@@ -11,6 +11,9 @@ import (
 )
 
 func containsPath(parent, child string) bool {
+	if foreignPath(parent) {
+		return containsForeign(parent, child)
+	}
 	rel, err := filepath.Rel(parent, child)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

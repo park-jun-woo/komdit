@@ -7,6 +7,7 @@ import (
 	비교 "github.com/tangine/tangstd/go/pkg/expression"
 )
 
+// Tangdown case "BatchConflict"
 func CheckingBatchConflict(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(batchConflictGraph, ctx)
 	if err != nil {
@@ -19,6 +20,7 @@ func CheckingBatchConflict(ctx tangine.Context, backing tangine.Backing) (float6
 	return v, results
 }
 
+// Tangdown case "BatchOCR"
 func CheckingBatchOCR(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(batchOCRGraph, ctx)
 	if err != nil {
@@ -31,6 +33,7 @@ func CheckingBatchOCR(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "BlankDocument"
 func CheckingBlankDocument(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(blankDocumentGraph, ctx)
 	if err != nil {
@@ -43,6 +46,7 @@ func CheckingBlankDocument(ctx tangine.Context, backing tangine.Backing) (float6
 	return v, results
 }
 
+// Tangdown case "BrokenSource"
 func CheckingBrokenSource(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(brokenSourceGraph, ctx)
 	if err != nil {
@@ -55,6 +59,7 @@ func CheckingBrokenSource(ctx tangine.Context, backing tangine.Backing) (float64
 	return v, results
 }
 
+// Tangdown case "DeferPDF"
 func CheckingDeferPDF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(deferPDFGraph, ctx)
 	if err != nil {
@@ -67,6 +72,7 @@ func CheckingDeferPDF(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "DetectImage"
 func CheckingDetectImage(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(detectImageGraph, ctx)
 	if err != nil {
@@ -79,6 +85,7 @@ func CheckingDetectImage(ctx tangine.Context, backing tangine.Backing) (float64,
 	return v, results
 }
 
+// Tangdown case "DiscardBlank"
 func CheckingDiscardBlank(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(discardBlankGraph, ctx)
 	if err != nil {
@@ -91,6 +98,7 @@ func CheckingDiscardBlank(ctx tangine.Context, backing tangine.Backing) (float64
 	return v, results
 }
 
+// Tangdown case "EmptyOutput"
 func CheckingEmptyOutput(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(emptyOutputGraph, ctx)
 	if err != nil {
@@ -103,6 +111,7 @@ func CheckingEmptyOutput(ctx tangine.Context, backing tangine.Backing) (float64,
 	return v, results
 }
 
+// Tangdown case "EmptyRecognition"
 func CheckingEmptyRecognition(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(emptyRecognitionGraph, ctx)
 	if err != nil {
@@ -115,6 +124,7 @@ func CheckingEmptyRecognition(ctx tangine.Context, backing tangine.Backing) (flo
 	return v, results
 }
 
+// Tangdown case "EmptySource"
 func CheckingEmptySource(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(emptySourceGraph, ctx)
 	if err != nil {
@@ -127,6 +137,7 @@ func CheckingEmptySource(ctx tangine.Context, backing tangine.Backing) (float64,
 	return v, results
 }
 
+// Tangdown case "EncryptedSource"
 func CheckingEncryptedSource(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(encryptedSourceGraph, ctx)
 	if err != nil {
@@ -139,6 +150,7 @@ func CheckingEncryptedSource(ctx tangine.Context, backing tangine.Backing) (floa
 	return v, results
 }
 
+// Tangdown case "ExceedsGPU"
 func CheckingExceedsGPU(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(exceedsGPUGraph, ctx)
 	if err != nil {
@@ -151,6 +163,7 @@ func CheckingExceedsGPU(ctx tangine.Context, backing tangine.Backing) (float64, 
 	return v, results
 }
 
+// Tangdown case "FailedResult"
 func CheckingFailedResult(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(failedResultGraph, ctx)
 	if err != nil {
@@ -163,6 +176,7 @@ func CheckingFailedResult(ctx tangine.Context, backing tangine.Backing) (float64
 	return v, results
 }
 
+// Tangdown case "FallbackOffice"
 func CheckingFallbackOffice(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(fallbackOfficeGraph, ctx)
 	if err != nil {
@@ -175,6 +189,7 @@ func CheckingFallbackOffice(ctx tangine.Context, backing tangine.Backing) (float
 	return v, results
 }
 
+// Tangdown case "FallbackPDF"
 func CheckingFallbackPDF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(fallbackPDFGraph, ctx)
 	if err != nil {
@@ -187,6 +202,33 @@ func CheckingFallbackPDF(ctx tangine.Context, backing tangine.Backing) (float64,
 	return v, results
 }
 
+// Tangdown case "ForeignTrace"
+func CheckingForeignTrace(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(foreignTraceGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "ForeignTrace", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "ForeignWorkspace"
+func CheckingForeignWorkspace(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(foreignWorkspaceGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "ForeignWorkspace", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "IndependentRoot"
 func CheckingIndependentRoot(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(independentRootGraph, ctx)
 	if err != nil {
@@ -199,6 +241,7 @@ func CheckingIndependentRoot(ctx tangine.Context, backing tangine.Backing) (floa
 	return v, results
 }
 
+// Tangdown case "InvalidCount"
 func CheckingInvalidCount(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(invalidCountGraph, ctx)
 	if err != nil {
@@ -211,6 +254,7 @@ func CheckingInvalidCount(ctx tangine.Context, backing tangine.Backing) (float64
 	return v, results
 }
 
+// Tangdown case "LegacyFile"
 func CheckingLegacyFile(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(legacyFileGraph, ctx)
 	if err != nil {
@@ -223,6 +267,7 @@ func CheckingLegacyFile(ctx tangine.Context, backing tangine.Backing) (float64, 
 	return v, results
 }
 
+// Tangdown case "MemoryPressure"
 func CheckingMemoryPressure(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(memoryPressureGraph, ctx)
 	if err != nil {
@@ -235,6 +280,7 @@ func CheckingMemoryPressure(ctx tangine.Context, backing tangine.Backing) (float
 	return v, results
 }
 
+// Tangdown case "MissingOutput"
 func CheckingMissingOutput(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(missingOutputGraph, ctx)
 	if err != nil {
@@ -247,6 +293,7 @@ func CheckingMissingOutput(ctx tangine.Context, backing tangine.Backing) (float6
 	return v, results
 }
 
+// Tangdown case "OfficeFile"
 func CheckingOfficeFile(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(officeFileGraph, ctx)
 	if err != nil {
@@ -259,6 +306,7 @@ func CheckingOfficeFile(ctx tangine.Context, backing tangine.Backing) (float64, 
 	return v, results
 }
 
+// Tangdown case "PartialResult"
 func CheckingPartialResult(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(partialResultGraph, ctx)
 	if err != nil {
@@ -271,6 +319,7 @@ func CheckingPartialResult(ctx tangine.Context, backing tangine.Backing) (float6
 	return v, results
 }
 
+// Tangdown case "PermanentSource"
 func CheckingPermanentSource(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(permanentSourceGraph, ctx)
 	if err != nil {
@@ -283,6 +332,7 @@ func CheckingPermanentSource(ctx tangine.Context, backing tangine.Backing) (floa
 	return v, results
 }
 
+// Tangdown case "PlainPDF"
 func CheckingPlainPDF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(plainPDFGraph, ctx)
 	if err != nil {
@@ -295,6 +345,7 @@ func CheckingPlainPDF(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "RawImage"
 func CheckingRawImage(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(rawImageGraph, ctx)
 	if err != nil {
@@ -307,6 +358,7 @@ func CheckingRawImage(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "ReadImage"
 func CheckingReadImage(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(readImageGraph, ctx)
 	if err != nil {
@@ -319,6 +371,7 @@ func CheckingReadImage(ctx tangine.Context, backing tangine.Backing) (float64, a
 	return v, results
 }
 
+// Tangdown case "ReadPage"
 func CheckingReadPage(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(readPageGraph, ctx)
 	if err != nil {
@@ -331,6 +384,7 @@ func CheckingReadPage(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "RecoveredResult"
 func CheckingRecoveredResult(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(recoveredResultGraph, ctx)
 	if err != nil {
@@ -343,6 +397,20 @@ func CheckingRecoveredResult(ctx tangine.Context, backing tangine.Backing) (floa
 	return v, results
 }
 
+// Tangdown case "RefuseWorkspace"
+func CheckingRefuseWorkspace(ctx tangine.Context, backing tangine.Backing) (float64, any) {
+	v, results, err := tangdownCaseVerdict(refuseWorkspaceGraph, ctx)
+	if err != nil {
+		collect, _ := tangine.GoContext(ctx).Value(tangdownCaseErrorKey{}).(func(tangine.Context, string, error) bool)
+		if collect != nil && collect(ctx, "RefuseWorkspace", err) {
+			return -1, err
+		}
+		panic(err) // surfaced by the engine as this rule's Evaluate/Run error
+	}
+	return v, results
+}
+
+// Tangdown case "RejectPlaceholder"
 func CheckingRejectPlaceholder(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(rejectPlaceholderGraph, ctx)
 	if err != nil {
@@ -355,6 +423,7 @@ func CheckingRejectPlaceholder(ctx tangine.Context, backing tangine.Backing) (fl
 	return v, results
 }
 
+// Tangdown case "ReportSync"
 func CheckingReportSync(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(reportSyncGraph, ctx)
 	if err != nil {
@@ -367,6 +436,7 @@ func CheckingReportSync(ctx tangine.Context, backing tangine.Backing) (float64, 
 	return v, results
 }
 
+// Tangdown case "Requeue"
 func CheckingRequeue(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(requeueGraph, ctx)
 	if err != nil {
@@ -379,6 +449,7 @@ func CheckingRequeue(ctx tangine.Context, backing tangine.Backing) (float64, any
 	return v, results
 }
 
+// Tangdown case "ResizeOCR"
 func CheckingResizeOCR(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(resizeOCRGraph, ctx)
 	if err != nil {
@@ -391,6 +462,7 @@ func CheckingResizeOCR(ctx tangine.Context, backing tangine.Backing) (float64, a
 	return v, results
 }
 
+// Tangdown case "RetryError"
 func CheckingRetryError(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(retryErrorGraph, ctx)
 	if err != nil {
@@ -403,6 +475,7 @@ func CheckingRetryError(ctx tangine.Context, backing tangine.Backing) (float64, 
 	return v, results
 }
 
+// Tangdown case "RetryResolution"
 func CheckingRetryResolution(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(retryResolutionGraph, ctx)
 	if err != nil {
@@ -415,6 +488,7 @@ func CheckingRetryResolution(ctx tangine.Context, backing tangine.Backing) (floa
 	return v, results
 }
 
+// Tangdown case "RetrySingle"
 func CheckingRetrySingle(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(retrySingleGraph, ctx)
 	if err != nil {
@@ -427,6 +501,7 @@ func CheckingRetrySingle(ctx tangine.Context, backing tangine.Backing) (float64,
 	return v, results
 }
 
+// Tangdown case "ScanPage"
 func CheckingScanPage(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(scanPageGraph, ctx)
 	if err != nil {
@@ -439,6 +514,7 @@ func CheckingScanPage(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "SkipPermanent"
 func CheckingSkipPermanent(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(skipPermanentGraph, ctx)
 	if err != nil {
@@ -451,6 +527,7 @@ func CheckingSkipPermanent(ctx tangine.Context, backing tangine.Backing) (float6
 	return v, results
 }
 
+// Tangdown case "SkipUnavailable"
 func CheckingSkipUnavailable(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(skipUnavailableGraph, ctx)
 	if err != nil {
@@ -463,6 +540,7 @@ func CheckingSkipUnavailable(ctx tangine.Context, backing tangine.Backing) (floa
 	return v, results
 }
 
+// Tangdown case "SplitOCR"
 func CheckingSplitOCR(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(splitOCRGraph, ctx)
 	if err != nil {
@@ -475,6 +553,7 @@ func CheckingSplitOCR(ctx tangine.Context, backing tangine.Backing) (float64, an
 	return v, results
 }
 
+// Tangdown case "StopOCR"
 func CheckingStopOCR(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(stopOCRGraph, ctx)
 	if err != nil {
@@ -487,6 +566,7 @@ func CheckingStopOCR(ctx tangine.Context, backing tangine.Backing) (float64, any
 	return v, results
 }
 
+// Tangdown case "Truncated"
 func CheckingTruncated(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(truncatedGraph, ctx)
 	if err != nil {
@@ -499,6 +579,7 @@ func CheckingTruncated(ctx tangine.Context, backing tangine.Backing) (float64, a
 	return v, results
 }
 
+// Tangdown case "UnavailableRetry"
 func CheckingUnavailableRetry(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(unavailableRetryGraph, ctx)
 	if err != nil {
@@ -511,6 +592,7 @@ func CheckingUnavailableRetry(ctx tangine.Context, backing tangine.Backing) (flo
 	return v, results
 }
 
+// Tangdown case "UnreadablePDF"
 func CheckingUnreadablePDF(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(unreadablePDFGraph, ctx)
 	if err != nil {
@@ -523,6 +605,7 @@ func CheckingUnreadablePDF(ctx tangine.Context, backing tangine.Backing) (float6
 	return v, results
 }
 
+// Tangdown case "UseCaption"
 func CheckingUseCaption(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(useCaptionGraph, ctx)
 	if err != nil {
@@ -535,6 +618,7 @@ func CheckingUseCaption(ctx tangine.Context, backing tangine.Backing) (float64, 
 	return v, results
 }
 
+// Tangdown case "UseHWP"
 func CheckingUseHWP(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(useHWPGraph, ctx)
 	if err != nil {
@@ -547,6 +631,7 @@ func CheckingUseHWP(ctx tangine.Context, backing tangine.Backing) (float64, any)
 	return v, results
 }
 
+// Tangdown case "UseOCR"
 func CheckingUseOCR(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(useOCRGraph, ctx)
 	if err != nil {
@@ -559,6 +644,7 @@ func CheckingUseOCR(ctx tangine.Context, backing tangine.Backing) (float64, any)
 	return v, results
 }
 
+// Tangdown case "WrongFormat"
 func CheckingWrongFormat(ctx tangine.Context, backing tangine.Backing) (float64, any) {
 	v, results, err := tangdownCaseVerdict(wrongFormatGraph, ctx)
 	if err != nil {
@@ -570,6 +656,38 @@ func CheckingWrongFormat(ctx tangine.Context, backing tangine.Backing) (float64,
 	}
 	return v, results
 }
+
+func newForeignWorkspaceGraph() *tangine.Graph {
+	g := tangine.NewGraph("ForeignWorkspace")
+	dareunUnyeongchejeGirok := g.Rule(비교.NotEquals).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"recorded"}}}).With(tangine.InSpec{Name: "target", Value: tangine.CtxRef{Path: []string{"current"}}})
+
+	_ = dareunUnyeongchejeGirok
+	return g
+}
+
+var foreignWorkspaceGraph = newForeignWorkspaceGraph()
+
+func newForeignTraceGraph() *tangine.Graph {
+	g := tangine.NewGraph("ForeignTrace")
+	dareunUnyeongchejeKkol := g.Rule(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"other"}}})
+	hyeonjaeUnyeongchejeKkol := g.Except(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"own"}}})
+	hyeonjaeUnyeongchejeKkol.Attacks(dareunUnyeongchejeKkol)
+
+	return g
+}
+
+var foreignTraceGraph = newForeignTraceGraph()
+
+func newRefuseWorkspaceGraph() *tangine.Graph {
+	g := tangine.NewGraph("RefuseWorkspace")
+	dareunUnyeongchejeSaekin := g.Rule(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"foreign"}}})
+	johoeJeonyongMyeongryeong := g.Except(비교.IsTrue).With(tangine.InSpec{Name: "value", Value: tangine.CtxRef{Path: []string{"reads"}}})
+	johoeJeonyongMyeongryeong.Attacks(dareunUnyeongchejeSaekin)
+
+	return g
+}
+
+var refuseWorkspaceGraph = newRefuseWorkspaceGraph()
 
 func newReportSyncGraph() *tangine.Graph {
 	g := tangine.NewGraph("ReportSync")

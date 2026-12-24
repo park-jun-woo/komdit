@@ -41,7 +41,7 @@ func workspaceRules() (*ignore.Matcher, error) {
 // Judge a stored path as scan would, without walking its root.
 func excludedPath(roots []string, path string, rules *ignore.Matcher) bool {
 	for _, root := range roots {
-		if !containsPath(root, path) {
+		if foreignPath(root) || !containsPath(root, path) {
 			continue
 		}
 		rel, err := filepath.Rel(root, path)

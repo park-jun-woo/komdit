@@ -234,6 +234,9 @@ func installWatch() error {
 	if _, err = os.Stat(filepath.Join(home, "index.db")); err != nil {
 		return fmt.Errorf("run mdman init in this folder first: %w", err)
 	}
+	if err = refuseForeign(home); err != nil {
+		return err
+	}
 	dir, err := watchDirectory()
 	if err != nil {
 		return err

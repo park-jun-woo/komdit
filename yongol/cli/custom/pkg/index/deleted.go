@@ -93,9 +93,16 @@ func sameWorkspaceVolume(dir *os.File, previous string) bool {
 	return strings.HasPrefix(identity(work), volume+":")
 }
 
+// A path of another operating system cannot be looked up here, so its absence
+// says nothing about the document.
+var errForeignSource = errors.New("sources recorded on another operating system could not be checked; their copies are kept")
+
 // absentState decides the state of a document the scan did not match.
 func absentState(r *record, roots []string, found map[string]*record) (string, error) {
 	root, managed := rootOf(roots, r.path)
+	if foreignPath(r.path) {
+		return "", errForeignSource
+	}
 	if !managed {
 		return "deleted", nil
 	}
