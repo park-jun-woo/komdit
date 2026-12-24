@@ -1,8 +1,8 @@
 # MDMan (엠디맨)
 
-![버전](https://img.shields.io/badge/version-v0.2.1-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![버전](https://img.shields.io/badge/version-v0.2.2-blue) [![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**[Windows x64 다운로드 · MDMan v0.2.1 (ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.1/mdman-v0.2.1-windows-amd64.zip)**
+**[Windows x64 다운로드 · MDMan v0.2.2 (ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.2/mdman-v0.2.2-windows-amd64.zip)**
 
 **원본 문서는 제자리에 두고, 검색용 마크다운 사본만 한 폴더에 모으는 Windows용 명령줄 도구입니다.**
 
@@ -55,7 +55,7 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### Komdit에서 MDMan으로 바꾸기
 
-[MDMan v0.2.1 (Windows x64 ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.1/mdman-v0.2.1-windows-amd64.zip)을 새로 내려받아 압축을 풀고 `mdman.exe`를 사용하세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
+[MDMan v0.2.2 (Windows x64 ZIP)](https://github.com/park-jun-woo/mdman/releases/download/v0.2.2/mdman-v0.2.2-windows-amd64.zip)을 새로 내려받아 압축을 풀고 `mdman.exe`를 사용하세요. 기존 색인과 설정은 그대로 쓸 수 있습니다.
 
 ## 문서 1,000개를 검색해 보니
 
@@ -78,7 +78,7 @@ VRAM 수치는 장비 선택을 위한 권장치입니다. 최소 사양은 실�
 
 ### 1. Windows 실행 파일 받기
 
-[Windows x64 ZIP](https://github.com/park-jun-woo/mdman/releases/download/v0.2.1/mdman-v0.2.1-windows-amd64.zip)을 내려받아 압축을 풀고 그 폴더에서 PowerShell을 여세요. Go 설치나 소스 빌드 없이 시작할 수 있습니다.
+[Windows x64 ZIP](https://github.com/park-jun-woo/mdman/releases/download/v0.2.2/mdman-v0.2.2-windows-amd64.zip)을 내려받아 압축을 풀고 그 폴더에서 PowerShell을 여세요. Go 설치나 소스 빌드 없이 시작할 수 있습니다.
 
 ```powershell
 .\mdman.exe help
@@ -183,7 +183,7 @@ mdman status
 문서 한 개를 처음 변환한 예입니다.
 
 ```text
-active=1 converted=1 failed=0 partial=0 deleted=0 elapsed=350ms
+active=1 converted=1 failed=0 partial=0 deleted=0 skipped=0 elapsed=350ms
 ```
 
 ### 진행 상황과 실패 확인
@@ -360,7 +360,7 @@ AI 에이전트는 `mdman status`를 건너뛰고 `docs`를 바로 검색해, �
 - 이슈가 처음 생길 때 만들고, 이슈 내용이 바뀔 때만 다시 씁니다. 이슈가 모두 풀리면 "이슈 없음"과 그때의 기록 시각으로 바꿉니다. 파일을 지우지는 않습니다.
 - 동기화 중에는 새로 생긴 이슈만 바로 더합니다. 목록에서 빼는 것은 동기화를 끝까지 마쳤을 때뿐이므로, Ctrl+C로 멈춘 동기화 뒤에는 이미 풀린 이슈가 다음 동기화까지 남을 수 있습니다.
 - `sync --retry-only`는 원본 폴더를 다시 읽지 않으므로 "동기화하지 못한 것"은 그대로 둡니다. 일반 `sync`가 고칩니다.
-- 첫 줄이 `<!-- mdman:report`로 시작하지 않는 `docs/README.md`는 MDMan이 쓴 파일이 아니므로 건드리지 않고 경고만 냅니다. 보고를 받으려면 그 파일을 `docs` 밖으로 옮기세요.
+- 첫 줄이 `<!-- mdman:report`로 시작하지 않는 `docs/README.md`는 MDMan이 쓴 파일이 아니므로 건드리지 않습니다. 적을 이슈가 있을 때는 경고를 냅니다. 보고를 받으려면 그 파일을 `docs` 밖으로 옮기세요.
 - `source add`, `source remove`, `prune --apply`는 이 파일을 고치지 않습니다. 다음 동기화가 고칩니다.
 - 이 파일은 원본이나 사본으로 취급하지 않으며 원본 폴더에는 아무것도 쓰지 않습니다.
 
@@ -428,7 +428,7 @@ mdman prune --apply
 
 | 형식 | 우선 사용 | 실패 시 |
 |---|---|---|
-| JPG, JPEG, JFIF, PNG, BMP, TIF, TIFF, WebP, GIF, AVIF | 로컬 OCR을 켰을 때만 처리 | 선별 제외 또는 실패 기록 |
+| JPG, JPEG, JFIF, PNG, BMP, TIF, TIFF, WebP, GIF, AVIF | 로컬 OCR이나 이미지 설명을 켰을 때만 처리 | 선별 제외 또는 실패 기록 |
 | HWP, HWPX | [unhwp](https://github.com/iyulab/unhwp) | 실패 기록 |
 | DOCX, XLSX, PPTX, PDF, HTML, HTM, CSV | [MarkItDown](https://github.com/microsoft/markitdown) | go-fast |
 | DOC, XLS, PPT, TXT, TSV, EML, MSG, MBOX, ODT, ODS, ODP, RTF | go-fast | 실패 기록 |
