@@ -273,7 +273,7 @@ mdman watch
 
 #### Windows에 로그인할 때마다 감시하려면
 
-**기본은 수동 실행입니다.** 설치·업데이트·초기화만으로는 로그인 작업이 생기지 않습니다. 아래 옵션은 소스에서 빌드한 버전의 `mdman help watch`에 표시되는 경우 사용할 수 있습니다. 기존 v0.2.0 ZIP은 수동 실행을 지원합니다.
+**기본은 수동 실행입니다.** 설치·업데이트·초기화만으로는 로그인 작업이 생기지 않습니다. 아래 옵션은 v0.2.1부터 사용할 수 있습니다. 기존 v0.2.0 ZIP은 수동 실행만 지원합니다.
 
 기존 감시를 Ctrl+C로 끝내고 `.mdman` 또는 `.komdit`이 있는 작업 폴더에서 실행하세요. 한 번에 한 옵션만 사용합니다.
 
@@ -412,7 +412,7 @@ mdman prune --apply
 
 ### 선택 기능 · 편전(Pyeonjeon)에 색인 집계 알리기
 
-**기본은 독립 실행입니다.** MDMan은 `mdman watch`를 실행할 때 `PYEONJEON_CLIENT_URL`을 명시한 경우에만 [편전(Pyeonjeon)](https://github.com/tangine/pyeonjeon) 서버에 연결합니다. 값이 없으면 연결하지 않습니다. `sync`, `status`, `prune` 등 다른 명령은 이 변수가 설정되어 있어도 연결하지 않습니다. 소스에서 빌드한 버전에서 사용할 수 있으며 기존 v0.2.0 ZIP에는 포함되지 않습니다.
+**기본은 독립 실행입니다.** MDMan은 `mdman watch`를 실행할 때 `PYEONJEON_CLIENT_URL`을 명시한 경우에만 [편전(Pyeonjeon)](https://github.com/tangine/pyeonjeon) 서버에 연결합니다. 값이 없으면 연결하지 않습니다. `sync`, `status`, `prune` 등 다른 명령은 이 변수가 설정되어 있어도 연결하지 않습니다. v0.2.1부터 사용할 수 있으며 기존 v0.2.0 ZIP에는 포함되지 않습니다.
 
 | 환경변수 | 내용 |
 |---|---|
