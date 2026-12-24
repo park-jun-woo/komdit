@@ -34,8 +34,8 @@ github.com/ncruces/go-strftime v1.1.0 h1:vtPmPWMkb539RGV9WpWT9EwJGvrOCKvMNI4obWL
 github.com/ncruces/go-strftime v1.1.0/go.mod h1:yVaq7iwCN09vHRrKBrrflXT0M9tTMG2KmZ9Fj7xeG/g=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
-github.com/tangine/pyeonjeon/go v0.0.0-20261224035828-e3dbff3c321c h1:OVsitzco+7ZNA8wcD0CaLkGvKhY9V8F/ejkSG4bSBu4=
-github.com/tangine/pyeonjeon/go v0.0.0-20261224035828-e3dbff3c321c/go.mod h1:s2s21GCXfZk7tY5avF9+owGrigUhR+K4wDey/9d8hPg=
+github.com/tangine/pyeonjeon/go v0.0.0-20261224040934-dd47382c85b2 h1:ArT6UTWPt1ETfrCoUcblS0ecytcZbxm1Np9L5GNDKb8=
+github.com/tangine/pyeonjeon/go v0.0.0-20261224040934-dd47382c85b2/go.mod h1:s2s21GCXfZk7tY5avF9+owGrigUhR+K4wDey/9d8hPg=
 github.com/tangine/tangine/go v1.0.1-0.20261221173640-b81eca9f2422 h1:CvOIZc9Edq+R0+A4nkmCsxjI4LfDuEb+g8rI3wYJhCA=
 github.com/tangine/tangine/go v1.0.1-0.20261221173640-b81eca9f2422/go.mod h1:MlbeRSE10CreeXK6toPHFhcnqMAP8vwnkfB5kOXIP+c=
 github.com/tangine/tangstd/go v0.0.0-20261221173745-a0e08a177c4f h1:kL42kuONOa2ykK6SUfi7SaLHrYMNaHUurR/XU6NsLdw=

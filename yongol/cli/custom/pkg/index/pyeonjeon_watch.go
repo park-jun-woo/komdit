@@ -6,7 +6,7 @@ import (
 	"maps"
 	"os"
 
-	pyeonjeon "github.com/tangine/pyeonjeon/go"
+	pyeonjeon "github.com/tangine/pyeonjeon/go/pkg/pyeonjeon"
 )
 
 // The cause is never printed: it may contain addresses, paths or stored values.
